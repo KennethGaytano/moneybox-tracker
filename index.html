@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Moneybox</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="layout">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="icon-btn" id="btn-menu-open" aria-label="Open menu" aria-expanded="false" aria-controls="nav-drawer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+        <div class="wordmark">
+          <span class="wordmark-name">Moneybox</span>
+          <span class="wordmark-meta" id="sidebar-target">₱32,000 target</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span class="topbar-page" id="topbar-page-label">Home</span>
+        <button type="button" class="icon-btn" id="btn-theme-toggle" aria-label="Switch to dark theme" title="Switch to dark theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="drawer-backdrop" id="drawer-backdrop"></div>
+
+    <!-- Navigation Drawer -->
+    <aside class="drawer" id="nav-drawer" aria-label="Navigation">
+      <div class="drawer-head">
+        <span class="drawer-title">Menu</span>
+        <button type="button" class="icon-btn" id="btn-menu-close" aria-label="Close menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav-list" role="tablist">
+        <button type="button" class="nav-btn active" data-page="dashboard" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span>Home</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="checklist" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Checklist</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="activity" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span>Activity</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="goal" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+          <span>Goal setup</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="settings" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="drawer-footer">
+        <span class="status-dot"></span>
+        <span id="save-note">Saved locally</span>
+      </div>
+    </aside>
+
+    <!-- Main Pages -->
+    <main class="main-area">
+
+      <!-- Page 1: Home Dashboard -->
+      <section class="page active" id="page-dashboard" aria-label="Home">
+        <header class="page-header">
+          <div>
+            <h1 id="dash-title">Moneybox</h1>
+            <p id="dash-subtitle">Savings ledger for ₱20 drops</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-primary" id="dash-add-1">+1 drop (₱20)</button>
+            <button type="button" class="btn btn-danger" id="dash-deduct-1" disabled>−1 drop</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Saved</span>
+            <span class="kpi-value accent-text" id="stat-saved">₱0</span>
+            <span class="kpi-sub" id="stat-target-sub">of ₱32,000</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Remaining</span>
+            <span class="kpi-value" id="stat-remaining">₱32,000</span>
+            <span class="kpi-sub" id="stat-remaining-drops">1,600 drops left</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Drops logged</span>
+            <span class="kpi-value" id="stat-drops">0</span>
+            <span class="kpi-sub" id="stat-total-drops-sub">of 1,600 boxes</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Blocks done</span>
+            <span class="kpi-value" id="stat-blocks-done">0 / 16</span>
+            <span class="kpi-sub" id="stat-percent">0% complete</span>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Goal progress</h2>
+              <span class="card-meta" id="progress-label">0 / 1,600</span>
+            </div>
+            <div class="progress-lead">
+              <span class="progress-pct" id="progress-pct">0%</span>
+              <span class="progress-caption" id="dash-summary-line">No drops logged yet</span>
+            </div>
+            <div class="ruler-track" role="progressbar" aria-valuemin="0" aria-valuemax="1600" aria-valuenow="0" id="progress-bar-role">
+              <div class="ruler-fill" id="progress-fill"></div>
+              <span class="ruler-tick" style="left: 25%;"></span>
+              <span class="ruler-tick" style="left: 50%;"></span>
+              <span class="ruler-tick" style="left: 75%;"></span>
+            </div>
+            <div class="milestone-row" id="milestones-row"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Quick entry</h2>
+            </div>
+            <div class="quick-grid">
+              <button type="button" class="btn" id="dash-add-5">+5 drops</button>
+              <button type="button" class="btn" id="dash-add-10">+10 drops</button>
+              <button type="button" class="btn" id="dash-undo" disabled>Undo last</button>
+              <button type="button" class="btn" id="dash-go-goal">Edit goal</button>
+            </div>
+            <div class="next-block-row">
+              <div>
+                <strong id="next-block-title">Block 1</strong>
+                <span id="next-block-sub">0 / 100 checked</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-primary" id="dash-open-checklist">Open checklist</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Recent activity</h2>
+            <button type="button" class="link-btn" id="dash-open-activity">View all</button>
+          </div>
+          <div class="activity-cards" id="dash-activity-cards"></div>
+        </div>
+      </section>
+
+      <!-- Page 2: Checklist -->
+      <section class="page" id="page-checklist" aria-label="Checklist">
+        <header class="page-header">
+          <div>
+            <h1>Checklist</h1>
+            <p id="checklist-subtitle">Select any square to record a ₱20 drop</p>
+          </div>
+        </header>
+
+        <nav class="toolbar" aria-label="Checklist controls">
+          <div class="toolbar-row toolbar-actions">
+            <div class="btn-cluster cluster-add" role="group" aria-label="Add drops">
+              <button type="button" class="btn btn-primary" id="btn-add-1">+1 drop (₱20)</button>
+              <button type="button" class="btn" id="btn-add-5">+5 (₱100)</button>
+              <button type="button" class="btn" id="btn-add-10">+10 (₱200)</button>
+            </div>
+            <div class="toolbar-divider" aria-hidden="true"></div>
+            <div class="btn-cluster cluster-fix" role="group" aria-label="Undo or deduct">
+              <button type="button" class="btn btn-danger" id="btn-deduct-1" disabled>−1 drop (−₱20)</button>
+              <button type="button" class="btn" id="btn-undo" disabled>Undo</button>
+            </div>
+          </div>
+
+          <div class="toolbar-row toolbar-view">
+            <div class="tab-group" role="tablist" aria-label="Filter blocks">
+              <button type="button" class="tab-btn active" data-filter="all" role="tab" aria-selected="true" id="tab-all">All (16)</button>
+              <button type="button" class="tab-btn" data-filter="active" role="tab" aria-selected="false">In progress</button>
+              <button type="button" class="tab-btn" data-filter="done" role="tab" aria-selected="false">Done</button>
+            </div>
+            <select class="select-input jump-select" id="jump-block" aria-label="Jump to block">
+              <option value="">Jump to block</option>
+            </select>
+          </div>
+        </nav>
+
+        <div class="blocks-grid" id="blocks-grid"></div>
+      </section>
+
+      <!-- Page: Activity -->
+      <section class="page" id="page-activity" aria-label="Activity">
+        <header class="page-header">
+          <div>
+            <h1>Recent activity</h1>
+            <p id="activity-subtitle">Drops, deductions, and goal updates saved locally</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-danger" id="btn-clear-activity" disabled>Clear history</button>
+          </div>
+        </header>
+
+        <div class="activity-toolbar">
+          <div class="tab-group" role="tablist" aria-label="Filter activity">
+            <button type="button" class="tab-btn active" data-act-filter="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="tab-btn" data-act-filter="plus" role="tab" aria-selected="false">Added</button>
+            <button type="button" class="tab-btn" data-act-filter="minus" role="tab" aria-selected="false">Deducted</button>
+          </div>
+          <span class="card-meta" id="activity-count">0 entries</span>
+        </div>
+
+        <div class="card">
+          <ul class="activity-list" id="activity-list"></ul>
+        </div>
+      </section>
+
+      <!-- Page 3: Goal Setup -->
+      <section class="page" id="page-goal" aria-label="Goal setup">
+        <header class="page-header">
+          <div>
+            <h1 id="goal-page-heading">Goal setup</h1>
+            <p id="goal-page-sub">Choose a target amount and drop value to build the checklist</p>
+          </div>
+        </header>
+
+        <div class="card form-card">
+          <div class="form-field">
+            <label for="input-target">Currency and target amount</label>
+            <div class="input-row">
+              <select id="input-currency" class="select-input" aria-label="Currency symbol" style="height: 40px;">
+                <option value="₱">₱ PHP</option>
+                <option value="$">$ USD</option>
+                <option value="€">€ EUR</option>
+                <option value="£">£ GBP</option>
+              </select>
+              <input type="number" id="input-target" class="text-input" min="0" step="1" placeholder="0" aria-describedby="goal-preview">
+            </div>
+            <div class="preset-row" id="target-presets">
+              <button type="button" class="preset-chip" data-target="10000">10,000</button>
+              <button type="button" class="preset-chip" data-target="20000">20,000</button>
+              <button type="button" class="preset-chip" data-target="30000">30,000</button>
+              <button type="button" class="preset-chip" data-target="40000">40,000</button>
+              <button type="button" class="preset-chip" data-target="50000">50,000</button>
+              <button type="button" class="preset-chip" data-target="100000">100,000</button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="input-drop">Amount per drop</label>
+            <input type="number" id="input-drop" class="text-input" min="1" step="1" placeholder="20" aria-describedby="goal-preview">
+            <div class="preset-row" id="drop-presets">
+              <button type="button" class="preset-chip" data-drop="5">5</button>
+              <button type="button" class="preset-chip" data-drop="10">10</button>
+              <button type="button" class="preset-chip" data-drop="20">20</button>
+              <button type="button" class="preset-chip" data-drop="50">50</button>
+              <button type="button" class="preset-chip" data-drop="100">100</button>
+              <button type="button" class="preset-chip" data-drop="500">500</button>
+              <button type="button" class="preset-chip" data-drop="1000">1,000</button>
+            </div>
+          </div>
+
+          <div class="preview-box" id="goal-preview" aria-live="polite"></div>
+
+          <label class="checkbox-line keep-progress-wrap">
+            <input type="checkbox" id="input-keep-progress" checked>
+            <span>Keep checked boxes up to the new length</span>
+          </label>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="btn-goal-apply">Generate checklist</button>
+            <button type="button" class="btn" id="btn-goal-cancel">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page 4: Settings -->
+      <section class="page" id="page-settings" aria-label="Settings">
+        <header class="page-header">
+          <div>
+            <h1>Settings</h1>
+            <p>Back up, restore, print, or clear local progress</p>
+          </div>
+        </header>
+
+        <div class="settings-grid">
+          <div class="card settings-item">
+            <h3>Export backup</h3>
+            <p>Save your goal, checked boxes, completion dates, and activity log as a JSON file.</p>
+            <button type="button" class="btn" id="btn-export">Download JSON</button>
+          </div>
+
+          <div class="card settings-item">
+            <h3>Import backup</h3>
+            <p>Restore progress from an earlier JSON export.</p>
+            <button type="button" class="btn" id="btn-import">Choose file</button>
+            <input type="file" id="import-file" class="hidden-input" accept="application/json">
+          </div>
+
+          <div class="card settings-item">
+            <h3>Print checklist</h3>
+            <p>Open the checklist blocks in print view for paper tracking.</p>
+            <button type="button" class="btn" id="btn-print">Print blocks</button>
+          </div>
+
+          <div class="card settings-item">
+            <h3>Reset progress</h3>
+            <p>Uncheck every box and clear completion dates and recent activity for this goal.</p>
+            <button type="button" class="btn btn-danger" id="btn-reset">Reset all</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Reset confirmation -->
+  <div class="modal-backdrop" id="reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+    <div class="modal">
+      <h2 id="reset-title">Reset progress</h2>
+      <p id="reset-desc">This unchecks all boxes and clears completion dates and activity. Export a backup first if you want a copy.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-reset-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-reset-confirm">Reset all</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
