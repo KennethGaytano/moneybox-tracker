@@ -85,6 +85,7 @@ html, body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 220ms var(--ease), color 220ms var(--ease);
 }
 
 button, select, input {
@@ -1282,14 +1283,25 @@ html:not([data-theme="dark"]) .icon-sun { display: none; }
   position: fixed;
   inset: 0;
   background: rgba(16, 15, 13, 0.4);
-  display: none;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
   z-index: 50;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease), visibility 0s linear 220ms;
 }
 
-.modal-backdrop.open { display: flex; }
+.modal-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 220ms var(--ease), visibility 0s linear 0s;
+}
 
 .modal {
   background: var(--surface);
@@ -1299,6 +1311,14 @@ html:not([data-theme="dark"]) .icon-sun { display: none; }
   width: 100%;
   padding: 24px;
   box-shadow: var(--shadow-float);
+  transform: translateY(10px) scale(0.97);
+  opacity: 0;
+  transition: transform 240ms var(--ease), opacity 220ms var(--ease), background-color 220ms var(--ease), border-color 220ms var(--ease);
+}
+
+.modal-backdrop.open .modal {
+  transform: translateY(0) scale(1);
+  opacity: 1;
 }
 
 .modal h2 {
@@ -1406,6 +1426,223 @@ body.onboarding #page-goal .page-header {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* Smooth animations & micro-interactions */
+@keyframes pageReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardRise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dropStamp {
+  0% { transform: scale(0.82); }
+  55% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes kpiBump {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-2px) scale(1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes blockCompletePulse {
+  0% { box-shadow: 0 0 0 0 var(--accent-line); }
+  100% { box-shadow: 0 0 0 8px rgba(27, 94, 60, 0); }
+}
+
+@keyframes badgeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes themeIconIn {
+  from {
+    opacity: 0;
+    transform: rotate(-28deg) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+/* Smooth theme cross-fade on major surfaces */
+.topbar,
+.card,
+.kpi-card,
+.toolbar,
+.block-card,
+.settings-item,
+.preview-box {
+  transition:
+    background-color 220ms var(--ease),
+    border-color 220ms var(--ease),
+    box-shadow 220ms var(--ease),
+    transform 220ms var(--ease);
+}
+
+/* Smooth page enter & subtle staggered card reveals */
+.page.active {
+  animation: pageReveal 320ms var(--ease) both;
+}
+
+.page.active .kpi-card,
+.page.active .dash-grid > .card,
+.page.active .settings-item,
+.page.active .form-card {
+  animation: cardRise 360ms var(--ease) both;
+}
+
+.page.active .kpi-card:nth-child(1) { animation-delay: 20ms; }
+.page.active .kpi-card:nth-child(2) { animation-delay: 60ms; }
+.page.active .kpi-card:nth-child(3) { animation-delay: 100ms; }
+.page.active .kpi-card:nth-child(4) { animation-delay: 140ms; }
+
+.page.active .dash-grid > .card:nth-child(1) { animation-delay: 120ms; }
+.page.active .dash-grid > .card:nth-child(2) { animation-delay: 170ms; }
+
+.page.active .settings-item:nth-child(1) { animation-delay: 20ms; }
+.page.active .settings-item:nth-child(2) { animation-delay: 60ms; }
+.page.active .settings-item:nth-child(3) { animation-delay: 100ms; }
+.page.active .settings-item:nth-child(4) { animation-delay: 140ms; }
+
+.page.active .block-card:nth-child(1) { animation: cardRise 340ms var(--ease) 20ms both; }
+.page.active .block-card:nth-child(2) { animation: cardRise 340ms var(--ease) 55ms both; }
+.page.active .block-card:nth-child(3) { animation: cardRise 340ms var(--ease) 90ms both; }
+.page.active .block-card:nth-child(4) { animation: cardRise 340ms var(--ease) 125ms both; }
+.page.active .block-card:nth-child(5) { animation: cardRise 340ms var(--ease) 160ms both; }
+.page.active .block-card:nth-child(6) { animation: cardRise 340ms var(--ease) 195ms both; }
+
+/* Subtle interactive card hover lift */
+.kpi-card:hover,
+.settings-item:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-float);
+}
+
+/* Drawer item entrance choreography */
+.drawer .nav-btn,
+.drawer .drawer-bottom {
+  opacity: 0;
+  transform: translateX(-10px);
+  transition:
+    opacity 220ms var(--ease),
+    transform 260ms var(--ease),
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.drawer.open .nav-btn,
+.drawer.open .drawer-bottom {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.drawer.open .nav-btn:nth-child(1) { transition-delay: 40ms; }
+.drawer.open .nav-btn:nth-child(2) { transition-delay: 70ms; }
+.drawer.open .nav-btn:nth-child(3) { transition-delay: 100ms; }
+.drawer.open .nav-btn:nth-child(4) { transition-delay: 130ms; }
+.drawer.open .nav-btn:nth-child(5) { transition-delay: 160ms; }
+.drawer.open .drawer-bottom { transition-delay: 190ms; }
+
+/* Download icon subtle nudge on hover */
+.drawer-install-btn svg {
+  transition: transform 200ms var(--ease);
+}
+
+.drawer-install-btn:hover svg {
+  transform: translateY(2px);
+}
+
+/* Theme toggle icon transition */
+#btn-theme-toggle svg {
+  animation: themeIconIn 260ms var(--ease);
+}
+
+/* Tactile icon & button press */
+.icon-btn {
+  transition:
+    background-color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    transform 120ms var(--ease);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.preset-chip:active {
+  transform: scale(0.96);
+}
+
+/* Richer progress bars & milestones */
+.ruler-fill {
+  transition: transform 520ms var(--ease);
+}
+
+.block-mini-fill {
+  transition: transform 380ms var(--ease);
+}
+
+.milestone-cell {
+  transition: border-top-color 320ms var(--ease), color 240ms var(--ease);
+}
+
+/* Tactile drop-box stamping & checkmark scale-in */
+.drop-box svg {
+  transform: scale(0.5);
+  transition: opacity 160ms var(--ease), transform 220ms var(--ease);
+}
+
+.drop-box.checked svg {
+  transform: scale(1);
+}
+
+.drop-box.pop {
+  animation: dropStamp 240ms var(--ease);
+}
+
+.block-card.just-completed {
+  animation: blockCompletePulse 620ms var(--ease);
+}
+
+.tag-done {
+  animation: badgeIn 220ms var(--ease);
+}
+
+.kpi-value {
+  display: inline-block;
+  transform-origin: left center;
+}
+
+.kpi-value.bump {
+  animation: kpiBump 260ms var(--ease);
 }
 
 /* Accessibility: Reduced motion */

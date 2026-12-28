@@ -528,6 +528,25 @@
     }
   }
 
+  let statsInitialized = false;
+
+  function triggerAnim(el, cls, durationMs) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    clearTimeout(el._animTimer);
+    el._animTimer = setTimeout(() => el.classList.remove(cls), durationMs);
+  }
+
+  function setKpiText(id, value) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const changed = statsInitialized && el.textContent !== value;
+    el.textContent = value;
+    if (changed) triggerAnim(el, 'bump', 280);
+  }
+
   function updateStats() {
     const total = countChecked();
     const saved = computeSaved(checked);
@@ -549,12 +568,13 @@
       }
     }
 
-    document.getElementById('stat-saved').textContent = formatMoney(saved);
-    document.getElementById('stat-drops').textContent = total.toLocaleString('en-US');
-    document.getElementById('stat-remaining').textContent = formatMoney(remMoney);
+    setKpiText('stat-saved', formatMoney(saved));
+    setKpiText('stat-drops', total.toLocaleString('en-US'));
+    setKpiText('stat-remaining', formatMoney(remMoney));
     document.getElementById('stat-remaining-drops').textContent = remDrops.toLocaleString('en-US') + ' drops left';
-    document.getElementById('stat-blocks-done').textContent = blocksDone + ' / ' + totalBlocks;
+    setKpiText('stat-blocks-done', blocksDone + ' / ' + totalBlocks);
     document.getElementById('stat-percent').textContent = pctInt + '% complete';
+    statsInitialized = true;
     document.getElementById('progress-label').textContent =
       total.toLocaleString('en-US') + ' / ' + totalDrops.toLocaleString('en-US');
     document.getElementById('progress-pct').textContent = pctInt + '%';
@@ -587,11 +607,15 @@
     if (!card) return;
     const { start, end, size } = blockBounds(b);
     const cnt = countBlock(b);
+    const wasDone = card.classList.contains('completed');
     const isDone = cnt === size;
     const locked = isBlockLocked(b);
 
     card.classList.toggle('completed', isDone);
     card.classList.toggle('locked', locked);
+    if (isDone && !wasDone) {
+      triggerAnim(card, 'just-completed', 640);
+    }
     card.querySelector('.block-count').textContent = pad3(cnt) + ' / ' + pad3(size);
     card.querySelector('.block-mini-fill').style.transform = 'scaleX(' + (cnt / size).toFixed(4) + ')';
 
@@ -616,15 +640,26 @@
     if (fillBtn) fillBtn.disabled = isDone || locked;
     if (clearBtn) clearBtn.disabled = cnt === 0;
 
+    const newlyChecked = [];
     for (let i = start; i < end; i++) {
       const btn = card.querySelector('[data-idx="' + i + '"]');
       if (btn) {
+        const wasOn = btn.classList.contains('checked');
         const on = checked[i] === 1;
         btn.classList.toggle('checked', on);
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         btn.disabled = locked && !on;
         btn.setAttribute('aria-disabled', (locked && !on) ? 'true' : 'false');
+        if (on && !wasOn) newlyChecked.push(btn);
       }
+    }
+    if (newlyChecked.length > 0 && newlyChecked.length <= 25) {
+      newlyChecked.forEach((btn) => {
+        btn.classList.remove('pop');
+        btn.classList.add('pop');
+        clearTimeout(btn._popTimer);
+        btn._popTimer = setTimeout(() => btn.classList.remove('pop'), 260);
+      });
     }
   }
 
