@@ -290,8 +290,49 @@ html:not([data-theme="dark"]) .icon-sun { display: none; }
   color: var(--accent);
 }
 
-.drawer-footer {
+.drawer-bottom {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drawer-install-btn {
+  appearance: none;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-ctrl);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.drawer-install-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.drawer-install-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.drawer-install-btn[hidden] {
+  display: none;
+}
+
+.drawer-footer {
   padding: 12px;
   border-top: 1px solid var(--line);
   font-size: 12px;
@@ -1277,6 +1318,21 @@ html:not([data-theme="dark"]) .icon-sun { display: none; }
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.install-steps {
+  margin: 0 0 20px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.install-steps strong {
+  font-weight: 600;
 }
 
 #confetti-canvas {

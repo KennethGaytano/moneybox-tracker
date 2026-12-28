@@ -28,6 +28,10 @@
   const toastContainer = document.getElementById('toast-container');
   const saveNote = document.getElementById('save-note');
   const resetModal = document.getElementById('reset-modal');
+  const installAppBtn = document.getElementById('btn-install-app');
+  const installModal = document.getElementById('install-modal');
+  const installSteps = document.getElementById('install-steps');
+  const installCloseBtn = document.getElementById('btn-install-close');
 
   const inputCurrency = document.getElementById('input-currency');
   const inputTarget = document.getElementById('input-target');
@@ -146,6 +150,9 @@
     if (resetModal.classList.contains('open')) {
       resetModal.classList.remove('open');
       document.getElementById('btn-reset').focus();
+    } else if (installModal && installModal.classList.contains('open')) {
+      installModal.classList.remove('open');
+      menuOpenBtn.focus();
     } else if (navDrawer.classList.contains('open')) {
       closeDrawer(true);
     }
@@ -1065,6 +1072,108 @@
     navigateTo('goal');
   } else {
     navigateTo('dashboard');
+  }
+
+  /* Install app button (nav drawer) */
+  let deferredInstallPrompt = null;
+
+  function isStandaloneApp() {
+    return (
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function appendStep(parts) {
+    const li = document.createElement('li');
+    parts.forEach((part) => {
+      if (typeof part === 'string') {
+        li.appendChild(document.createTextNode(part));
+      } else {
+        const strong = document.createElement('strong');
+        strong.textContent = part.bold;
+        li.appendChild(strong);
+      }
+    });
+    installSteps.appendChild(li);
+  }
+
+  function openInstallModal() {
+    installSteps.innerHTML = '';
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+
+    if (location.protocol === 'file:') {
+      appendStep(['Open the hosted ', { bold: 'https://' }, ' version of Moneybox in your browser.']);
+      appendStep(['Tap ', { bold: 'Install app' }, ' again to save it for offline use.']);
+    } else if (isIOS) {
+      appendStep(['Tap the ', { bold: 'Share' }, ' button in Safari.']);
+      appendStep(['Scroll down and tap ', { bold: 'Add to Home Screen' }, '.']);
+      appendStep(['Tap ', { bold: 'Add' }, ' to launch Moneybox offline like an app.']);
+    } else if (isAndroid) {
+      appendStep(['Open your browser menu (', { bold: '⋮' }, ').']);
+      appendStep(['Tap ', { bold: 'Install app' }, ' or ', { bold: 'Add to Home screen' }, '.']);
+      appendStep(['Confirm to keep Moneybox available offline.']);
+    } else {
+      appendStep(['Click the ', { bold: 'Install' }, ' icon in your browser address bar, or open the browser menu.']);
+      appendStep(['Choose ', { bold: 'Install Moneybox' }, ' (or ', { bold: 'Add to Dock' }, ' on Safari).']);
+      appendStep(['Open Moneybox anytime from your apps list, even offline.']);
+    }
+
+    installModal.classList.add('open');
+    installCloseBtn.focus();
+  }
+
+  function updateInstallButtonVisibility() {
+    if (!installAppBtn) return;
+    installAppBtn.hidden = isStandaloneApp();
+  }
+
+  if (installAppBtn) {
+    updateInstallButtonVisibility();
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      updateInstallButtonVisibility();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      installAppBtn.hidden = true;
+      showToast('Moneybox installed');
+    });
+
+    installAppBtn.addEventListener('click', async () => {
+      closeDrawer(false);
+      if (deferredInstallPrompt) {
+        const promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        try {
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            installAppBtn.hidden = true;
+            showToast('Moneybox installed');
+          }
+        } catch (err) {
+          openInstallModal();
+        }
+      } else {
+        openInstallModal();
+      }
+    });
+  }
+
+  if (installCloseBtn && installModal) {
+    installCloseBtn.addEventListener('click', () => {
+      installModal.classList.remove('open');
+      menuOpenBtn.focus();
+    });
+    installModal.addEventListener('click', (e) => {
+      if (e.target === installModal) installModal.classList.remove('open');
+    });
   }
 
   /* Offline PWA service worker */
