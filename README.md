@@ -1,50 +1,40 @@
 # Moneybox Tracker
 
-A lightweight, dependency-free savings tracker that turns any target amount into a countable grid of bill or coin drops. Everything runs locally in your browser with automatic `localStorage` persistence.
+**Moneybox Tracker** is a simple savings tracker that turns your target amount into a countable grid of bill or coin drops. Set your goal, tap a square every time you save, and watch your progress add up—no account or internet connection needed.
 
-## Features
+## What You Can Do
 
-- **First-run onboarding** — New users start on the **Goal setup** screen (target starting at `0`, navigation hidden) until they save a goal.
-- **Custom goal generator** — Set any currency (`₱`, `$`, `€`, `£`), target amount (with round presets from `10,000` to `100,000`), and drop value. Uneven remainders are tracked on a dashed final square so totals always match.
-- **Home dashboard** — View saved total, remaining amount, drops logged, blocks done, a ruled progress bar with 25% / 50% / 75% milestone ticks, quick entry buttons, and the latest 8 activity entries.
-- **Interactive checklist** — 100-drop ledger blocks grouped into 5×5 quadrants with monospace tally counters, fill/clear block actions, status filters, and a jump menu.
-- **Quick adjustments** — Add `+1`, `+5`, or `+10` drops, deduct `−1` drop, and undo recent actions.
-- **Navigation & themes** — Top bar with a slide-out hamburger drawer (`Home`, `Checklist`, `Goal setup`, `Settings`) and a persistent light/dark theme toggle.
-- **Backup & print** — Export and import JSON backups, print clean paper blocks, or reset progress.
-- **Offline PWA support** — Installable as a standalone web app on mobile and desktop with a web app manifest, app icons, and a service worker that caches the entire app shell for offline use.
+- **Set a custom goal** — Pick your currency (`₱`, `$`, `€`, or `£`), enter any target amount (or tap a quick preset from `10,000` to `100,000`), and choose how much each drop is worth. If the target doesn't divide evenly, the final square automatically tracks the exact remainder so your totals always match.
+- **See your progress at a glance** — The **Home** screen shows how much you've saved, what's left, how many drops you've logged, completed blocks, milestone markers at 25% / 50% / 75%, and your recent activity.
+- **Use the interactive checklist** — Drops are organized into easy-to-count blocks of 100. Tap any square to check it off, fill or clear an entire block, filter by status (**All**, **In progress**, **Done**), or jump straight to a block.
+- **Log drops quickly** — Add `+1`, `+5`, or `+10` drops with one tap, deduct `−1` drop if you make a mistake, or press **Undo** to revert your last action.
+- **Review your activity** — Open **Activity** from the menu to see a full log of everything you've added, deducted, or updated, and filter by **All**, **Added**, or **Deducted**.
+- **Switch themes** — Toggle between **Light** and **Dark** mode using the icon in the top-right corner. Your choice is remembered automatically.
+- **Back up, print, or reset** — In **Settings**, you can download a backup file, restore from an earlier backup, print your checklist for paper tracking, or reset everything to start fresh.
 
-## Project Structure
+## How to Get Started
 
-```text
-moneybox-tracker/
-├── index.html            # Semantic markup, PWA meta tags, and page views
-├── manifest.webmanifest  # Web app manifest for home-screen installation
-├── sw.js                 # Service worker for offline caching
-├── css/
-│   └── styles.css        # Light/dark themes, layout, and print styles
-├── js/
-│   └── app.js            # State management, goal generator, and UI logic
-├── icons/                # Standard, maskable, Apple touch, and SVG icons
-├── README.md
-└── .gitignore
-```
+1. Open **Moneybox Tracker** in your browser.
+2. On the **Goal setup** screen, choose your currency, target amount, and amount per drop.
+3. Tap **Start tracking** to build your checklist.
+4. Every time you put money in your moneybox, tap a square or use **+1 / +5 / +10 drops**.
 
-## Getting Started
+You can update your goal anytime from **Goal setup** in the menu (with the option to keep your already-checked boxes).
 
-No build step or package installation is required.
+## Install It & Use Offline
 
-### Option 1: Open locally
-Unzip the archive and double-click `index.html` to run in any modern browser. (Note: Service worker installation requires `http://localhost` or `https://`.)
+After opening Moneybox Tracker once while online, it works completely offline and can be installed like a regular app:
 
-### Option 2: Run as an installable offline web app (PWA)
-Serve over `localhost` for testing:
-```bash
-python3 -m http.server 8000
-```
-Then visit `http://localhost:8000`, or deploy to HTTPS (such as **GitHub Pages** from `main` / `/ (root)`). After visiting once online, you can install **Moneybox** to your home screen or desktop and use it completely offline.
+- **Android (Chrome / Edge):** Tap the menu button (`⋮`) → **Install app** or **Add to Home screen**.
+- **iPhone / iPad (Safari):** Tap the **Share** button → **Add to Home Screen**.
+- **Desktop (Chrome / Edge):** Click the **Install** icon in the address bar.
 
-> **Updating cached assets:** When editing `index.html`, `css/styles.css`, `js/app.js`, or icons, bump `CACHE_NAME` in `sw.js` (for example, `moneybox-v2`) so browsers pick up the new version.
+## Your Data & Privacy
+
+- All of your savings progress and settings stay directly on your device. Nothing is uploaded or shared.
+- Clearing your browser's site data will erase your saved progress, so download a backup in **Settings** from time to time—especially if you want to move your tracker to another device.
+- **iPhone / iPad tip:** Safari keeps separate data for the browser tab and the Home Screen app. If you already started tracking in Safari, download a backup first, install the app to your Home Screen, and restore the backup there.
 
 ## Credits
 
-Interface design pass inspired by **unslop** by Damir Sokolovsky (`@heydamir`), licensed under CC BY 4.0.
+Interface design inspired by **unslop** by Damir Sokolovsky (`@heydamir`), licensed under CC BY 4.0.
