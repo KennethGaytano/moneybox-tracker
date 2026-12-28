@@ -11,16 +11,20 @@ A lightweight, dependency-free savings tracker that turns any target amount into
 - **Quick adjustments** — Add `+1`, `+5`, or `+10` drops, deduct `−1` drop, and undo recent actions.
 - **Navigation & themes** — Top bar with a slide-out hamburger drawer (`Home`, `Checklist`, `Goal setup`, `Settings`) and a persistent light/dark theme toggle.
 - **Backup & print** — Export and import JSON backups, print clean paper blocks, or reset progress.
+- **Offline PWA support** — Installable as a standalone web app on mobile and desktop with a web app manifest, app icons, and a service worker that caches the entire app shell for offline use.
 
 ## Project Structure
 
 ```text
 moneybox-tracker/
-├── index.html      # Semantic markup and page views
+├── index.html            # Semantic markup, PWA meta tags, and page views
+├── manifest.webmanifest  # Web app manifest for home-screen installation
+├── sw.js                 # Service worker for offline caching
 ├── css/
-│   └── styles.css  # Light/dark themes, layout, and print styles
+│   └── styles.css        # Light/dark themes, layout, and print styles
 ├── js/
-│   └── app.js      # State management, goal generator, and UI logic
+│   └── app.js            # State management, goal generator, and UI logic
+├── icons/                # Standard, maskable, Apple touch, and SVG icons
 ├── README.md
 └── .gitignore
 ```
@@ -29,12 +33,17 @@ moneybox-tracker/
 
 No build step or package installation is required.
 
-1. Unzip the archive and open `moneybox-tracker/`.
-2. Double-click `index.html` to open it in any modern browser, or serve it locally:
-   ```bash
-   python3 -m http.server 8000
-   ```
-   Then visit `http://localhost:8000`.
+### Option 1: Open locally
+Unzip the archive and double-click `index.html` to run in any modern browser. (Note: Service worker installation requires `http://localhost` or `https://`.)
+
+### Option 2: Run as an installable offline web app (PWA)
+Serve over `localhost` for testing:
+```bash
+python3 -m http.server 8000
+```
+Then visit `http://localhost:8000`, or deploy to HTTPS (such as **GitHub Pages** from `main` / `/ (root)`). After visiting once online, you can install **Moneybox** to your home screen or desktop and use it completely offline.
+
+> **Updating cached assets:** When editing `index.html`, `css/styles.css`, `js/app.js`, or icons, bump `CACHE_NAME` in `sw.js` (for example, `moneybox-v2`) so browsers pick up the new version.
 
 ## Credits
 

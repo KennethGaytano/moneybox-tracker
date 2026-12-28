@@ -103,6 +103,8 @@
   function applyTheme(theme) {
     const next = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', next);
+    const themeMeta = document.getElementById('theme-color-meta');
+    if (themeMeta) themeMeta.setAttribute('content', next === 'dark' ? '#141415' : '#f7f6f2');
     const label = next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
     themeToggleBtn.setAttribute('aria-label', label);
     themeToggleBtn.title = label;
@@ -1063,6 +1065,32 @@
     navigateTo('goal');
   } else {
     navigateTo('dashboard');
+  }
+
+  /* Offline PWA service worker */
+  if (
+    'serviceWorker' in navigator &&
+    (location.protocol === 'https:' ||
+      location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1')
+  ) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.addEventListener('updatefound', () => {
+          const worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              showToast('Update ready — reload to apply');
+            }
+          });
+        });
+      }).catch(() => {});
+    });
+  }
+
+  if (navigator.storage && typeof navigator.storage.persist === 'function') {
+    navigator.storage.persist().catch(() => {});
   }
 })();
   
