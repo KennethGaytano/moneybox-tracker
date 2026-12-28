@@ -158,24 +158,100 @@
     }
   });
 
-  function navigateTo(pageId) {
+  let navTransitionToken = 0;
+  let currentPageId = null;
+
+  function syncTabIndicator(group, instant) {
+    if (!group) return;
+    const active = group.querySelector('.tab-btn.active');
+    if (!active || active.offsetWidth === 0) return;
+    let ind = group.querySelector('.tab-indicator');
+    if (!ind) {
+      ind = document.createElement('span');
+      ind.className = 'tab-indicator';
+      ind.setAttribute('aria-hidden', 'true');
+      group.insertBefore(ind, group.firstChild);
+      group.classList.add('has-indicator');
+      instant = true;
+    }
+    if (instant) {
+      const prevTransition = ind.style.transition;
+      ind.style.transition = 'none';
+      ind.style.width = active.offsetWidth + 'px';
+      ind.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+      void ind.offsetWidth;
+      ind.style.transition = prevTransition;
+    } else {
+      ind.style.width = active.offsetWidth + 'px';
+      ind.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+    }
+  }
+
+  function syncAllTabIndicators(instant) {
+    document.querySelectorAll('.tab-group').forEach((g) => syncTabIndicator(g, instant));
+  }
+
+  window.addEventListener('resize', () => syncAllTabIndicators(true));
+
+  function navigateTo(pageId, immediate) {
     closeDrawer();
-    document.querySelectorAll('.page').forEach(p => {
-      p.classList.toggle('active', p.id === 'page-' + pageId);
-    });
+    const target = document.getElementById('page-' + pageId);
+    if (!target) return;
+
     document.querySelectorAll('.nav-btn').forEach(btn => {
       const active = btn.dataset.page === pageId;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
-    topbarPageLabel.textContent = PAGE_LABELS[pageId] || 'Home';
+
+    const nextLabel = PAGE_LABELS[pageId] || 'Home';
+    if (topbarPageLabel.textContent !== nextLabel) {
+      topbarPageLabel.textContent = nextLabel;
+      if (!immediate) {
+        topbarPageLabel.classList.remove('swap');
+        void topbarPageLabel.offsetWidth;
+        topbarPageLabel.classList.add('swap');
+      }
+    }
+
     if (pageId === 'goal') {
       inputCurrency.value = config.currency;
       inputTarget.value = hasSavedGoal ? config.target : 0;
       inputDrop.value = config.drop;
       updateGoalPreview();
     }
-    window.scrollTo({ top: 0, behavior: 'instant' });
+
+    if (currentPageId === pageId && target.classList.contains('active')) {
+      syncAllTabIndicators(true);
+      return;
+    }
+
+    const token = ++navTransitionToken;
+    const activePage = document.querySelector('.page.active');
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const showTarget = () => {
+      if (token !== navTransitionToken) return;
+      document.querySelectorAll('.page').forEach(p => {
+        p.classList.remove('leaving');
+        p.classList.toggle('active', p === target);
+      });
+      currentPageId = pageId;
+      if (window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: immediate || reduced ? 'instant' : 'smooth' });
+      }
+      requestAnimationFrame(() => syncAllTabIndicators(true));
+    };
+
+    if (immediate || reduced || !activePage || activePage === target) {
+      showTarget();
+      return;
+    }
+
+    document.querySelectorAll('.page.leaving').forEach(p => p.classList.remove('leaving'));
+    activePage.classList.remove('active');
+    activePage.classList.add('leaving');
+    setTimeout(showTarget, 130);
   }
 
   /* Persistence */
@@ -301,7 +377,7 @@
     requestAnimationFrame(() => el.classList.add('show'));
     setTimeout(() => {
       el.classList.remove('show');
-      setTimeout(() => el.remove(), 220);
+      setTimeout(() => el.remove(), 300);
     }, 2200);
   }
 
@@ -780,12 +856,17 @@
 
   function setFilter(filter) {
     currentFilter = filter;
-    document.querySelectorAll('.tab-btn[data-filter]').forEach(btn => {
+    const buttons = document.querySelectorAll('.tab-btn[data-filter]');
+    let group = null;
+    buttons.forEach(btn => {
       const active = btn.dataset.filter === filter;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (!group) group = btn.closest('.tab-group');
     });
+    syncTabIndicator(group, false);
     renderBlocks();
+    triggerAnim(gridEl, 'filter-swap', 260);
   }
 
   function updateGoalPreview() {
@@ -968,12 +1049,16 @@
   document.querySelectorAll('.tab-btn[data-act-filter]').forEach(btn => {
     btn.addEventListener('click', () => {
       currentActivityFilter = btn.dataset.actFilter;
+      let group = null;
       document.querySelectorAll('.tab-btn[data-act-filter]').forEach(b => {
         const active = b.dataset.actFilter === currentActivityFilter;
         b.classList.toggle('active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (!group) group = b.closest('.tab-group');
       });
+      syncTabIndicator(group, false);
       renderActivity();
+      triggerAnim(document.getElementById('activity-list'), 'filter-swap', 260);
     });
   });
 
@@ -1104,9 +1189,9 @@
     document.getElementById('goal-page-heading').textContent = 'Set moneybox goal';
     document.getElementById('goal-page-sub').textContent = 'Enter a target amount and drop value to build your checklist';
     applyGoalBtn.textContent = 'Start tracking';
-    navigateTo('goal');
+    navigateTo('goal', true);
   } else {
-    navigateTo('dashboard');
+    navigateTo('dashboard', true);
   }
 
   /* Install app button (nav drawer) */

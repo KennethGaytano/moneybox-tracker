@@ -1428,7 +1428,15 @@ body.onboarding #page-goal .page-header {
   }
 }
 
-/* Smooth animations & micro-interactions */
+/* Smooth animations & unified micro-interactions */
+:root {
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 @keyframes pageReveal {
   from {
     opacity: 0;
@@ -1440,10 +1448,32 @@ body.onboarding #page-goal .page-header {
   }
 }
 
+@keyframes pageLeave {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
 @keyframes cardRise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes filterFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -1452,8 +1482,8 @@ body.onboarding #page-goal .page-header {
 }
 
 @keyframes dropStamp {
-  0% { transform: scale(0.82); }
-  55% { transform: scale(1.08); }
+  0% { transform: scale(0.84); }
+  55% { transform: scale(1.07); }
   100% { transform: scale(1); }
 }
 
@@ -1465,7 +1495,7 @@ body.onboarding #page-goal .page-header {
 
 @keyframes blockCompletePulse {
   0% { box-shadow: 0 0 0 0 var(--accent-line); }
-  100% { box-shadow: 0 0 0 8px rgba(27, 94, 60, 0); }
+  100% { box-shadow: 0 0 0 10px rgba(27, 94, 60, 0); }
 }
 
 @keyframes badgeIn {
@@ -1490,6 +1520,17 @@ body.onboarding #page-goal .page-header {
   }
 }
 
+@keyframes labelSwap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Smooth theme cross-fade on major surfaces */
 .topbar,
 .card,
@@ -1499,62 +1540,210 @@ body.onboarding #page-goal .page-header {
 .settings-item,
 .preview-box {
   transition:
-    background-color 220ms var(--ease),
-    border-color 220ms var(--ease),
-    box-shadow 220ms var(--ease),
-    transform 220ms var(--ease);
+    background-color 240ms var(--ease-smooth),
+    border-color 240ms var(--ease-smooth),
+    box-shadow 240ms var(--ease-smooth),
+    transform 240ms var(--ease-smooth);
 }
 
-/* Smooth page enter & subtle staggered card reveals */
+/* Smooth page exit & enter */
 .page.active {
-  animation: pageReveal 320ms var(--ease) both;
+  display: block;
+  animation: pageReveal 300ms var(--ease-smooth) both;
 }
 
+.page.leaving {
+  display: block;
+  pointer-events: none;
+  animation: pageLeave 140ms var(--ease) forwards;
+}
+
+#topbar-page-label {
+  display: inline-block;
+}
+
+#topbar-page-label.swap {
+  animation: labelSwap 240ms var(--ease-smooth);
+}
+
+/* Staggered card reveals on page entry */
 .page.active .kpi-card,
 .page.active .dash-grid > .card,
 .page.active .settings-item,
 .page.active .form-card {
-  animation: cardRise 360ms var(--ease) both;
+  animation: cardRise 340ms var(--ease-smooth) both;
 }
 
 .page.active .kpi-card:nth-child(1) { animation-delay: 20ms; }
-.page.active .kpi-card:nth-child(2) { animation-delay: 60ms; }
-.page.active .kpi-card:nth-child(3) { animation-delay: 100ms; }
-.page.active .kpi-card:nth-child(4) { animation-delay: 140ms; }
+.page.active .kpi-card:nth-child(2) { animation-delay: 55ms; }
+.page.active .kpi-card:nth-child(3) { animation-delay: 90ms; }
+.page.active .kpi-card:nth-child(4) { animation-delay: 125ms; }
 
-.page.active .dash-grid > .card:nth-child(1) { animation-delay: 120ms; }
-.page.active .dash-grid > .card:nth-child(2) { animation-delay: 170ms; }
+.page.active .dash-grid > .card:nth-child(1) { animation-delay: 110ms; }
+.page.active .dash-grid > .card:nth-child(2) { animation-delay: 155ms; }
 
 .page.active .settings-item:nth-child(1) { animation-delay: 20ms; }
-.page.active .settings-item:nth-child(2) { animation-delay: 60ms; }
-.page.active .settings-item:nth-child(3) { animation-delay: 100ms; }
-.page.active .settings-item:nth-child(4) { animation-delay: 140ms; }
+.page.active .settings-item:nth-child(2) { animation-delay: 55ms; }
+.page.active .settings-item:nth-child(3) { animation-delay: 90ms; }
+.page.active .settings-item:nth-child(4) { animation-delay: 125ms; }
 
-.page.active .block-card:nth-child(1) { animation: cardRise 340ms var(--ease) 20ms both; }
-.page.active .block-card:nth-child(2) { animation: cardRise 340ms var(--ease) 55ms both; }
-.page.active .block-card:nth-child(3) { animation: cardRise 340ms var(--ease) 90ms both; }
-.page.active .block-card:nth-child(4) { animation: cardRise 340ms var(--ease) 125ms both; }
-.page.active .block-card:nth-child(5) { animation: cardRise 340ms var(--ease) 160ms both; }
-.page.active .block-card:nth-child(6) { animation: cardRise 340ms var(--ease) 195ms both; }
+.page.active .block-card:nth-child(1) { animation: cardRise 320ms var(--ease-smooth) 20ms both; }
+.page.active .block-card:nth-child(2) { animation: cardRise 320ms var(--ease-smooth) 50ms both; }
+.page.active .block-card:nth-child(3) { animation: cardRise 320ms var(--ease-smooth) 80ms both; }
+.page.active .block-card:nth-child(4) { animation: cardRise 320ms var(--ease-smooth) 110ms both; }
+.page.active .block-card:nth-child(5) { animation: cardRise 320ms var(--ease-smooth) 140ms both; }
+.page.active .block-card:nth-child(6) { animation: cardRise 320ms var(--ease-smooth) 170ms both; }
+
+/* Filter content smooth cross-fade */
+#blocks-grid.filter-swap,
+#activity-list.filter-swap {
+  animation: filterFade 240ms var(--ease-smooth);
+}
 
 /* Subtle interactive card hover lift */
 .kpi-card:hover,
-.settings-item:hover {
+.settings-item:hover,
+.block-card:not(.locked):hover {
   border-color: var(--line-strong);
   transform: translateY(-2px);
   box-shadow: var(--shadow-float);
 }
 
-/* Drawer item entrance choreography */
+/* Silky buttons & inputs everywhere */
+.btn {
+  transition:
+    background-color 180ms var(--ease-smooth),
+    border-color 180ms var(--ease-smooth),
+    color 180ms var(--ease-smooth),
+    box-shadow 200ms var(--ease-smooth),
+    opacity 180ms var(--ease-smooth),
+    transform 160ms var(--ease-smooth);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(24, 22, 18, 0.08);
+}
+
+html[data-theme="dark"] .btn:hover:not(:disabled) {
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 4px 14px rgba(27, 94, 60, 0.28);
+}
+
+html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 4px 14px rgba(76, 195, 138, 0.22);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  box-shadow: none;
+}
+
+.link-btn {
+  transition: color 180ms var(--ease-smooth), opacity 180ms var(--ease-smooth), transform 160ms var(--ease-smooth);
+}
+
+.link-btn:hover {
+  transform: translateX(1px);
+}
+
+.link-btn:active {
+  transform: scale(0.96);
+}
+
+.select-input,
+.text-input {
+  transition:
+    border-color 180ms var(--ease-smooth),
+    background-color 200ms var(--ease-smooth),
+    box-shadow 200ms var(--ease-smooth);
+}
+
+.select-input:hover,
+.text-input:hover {
+  border-color: var(--accent-line);
+}
+
+.select-input:focus,
+.text-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.preset-chip {
+  transition:
+    background-color 180ms var(--ease-smooth),
+    border-color 180ms var(--ease-smooth),
+    color 180ms var(--ease-smooth),
+    transform 150ms var(--ease-smooth);
+}
+
+.preset-chip:hover {
+  transform: translateY(-1px);
+}
+
+.preset-chip:active {
+  transform: translateY(0) scale(0.95);
+}
+
+/* Sliding pill indicator inside segmented tabs */
+.tab-group {
+  position: relative;
+}
+
+.tab-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 280ms var(--ease-smooth),
+    width 280ms var(--ease-smooth),
+    background-color 220ms var(--ease-smooth);
+}
+
+.tab-group.has-indicator .tab-btn.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+.tab-btn {
+  position: relative;
+  z-index: 1;
+  transition:
+    color 200ms var(--ease-smooth),
+    background-color 180ms var(--ease-smooth),
+    transform 150ms var(--ease-smooth);
+}
+
+.tab-btn:hover:not(.active) {
+  color: var(--text);
+}
+
+.tab-btn:active {
+  transform: scale(0.96);
+}
+
+/* Drawer item entrance choreography (zero delay on hover/active!) */
 .drawer .nav-btn,
 .drawer .drawer-bottom {
   opacity: 0;
   transform: translateX(-10px);
   transition:
-    opacity 220ms var(--ease),
-    transform 260ms var(--ease),
-    background-color var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
+    opacity 220ms var(--ease-smooth),
+    transform 260ms var(--ease-smooth),
+    background-color 180ms var(--ease-smooth),
+    border-color 180ms var(--ease-smooth),
+    color 180ms var(--ease-smooth);
 }
 
 .drawer.open .nav-btn,
@@ -1563,61 +1752,133 @@ body.onboarding #page-goal .page-header {
   transform: translateX(0);
 }
 
-.drawer.open .nav-btn:nth-child(1) { transition-delay: 40ms; }
-.drawer.open .nav-btn:nth-child(2) { transition-delay: 70ms; }
-.drawer.open .nav-btn:nth-child(3) { transition-delay: 100ms; }
-.drawer.open .nav-btn:nth-child(4) { transition-delay: 130ms; }
-.drawer.open .nav-btn:nth-child(5) { transition-delay: 160ms; }
-.drawer.open .drawer-bottom { transition-delay: 190ms; }
+.drawer.open .nav-btn:nth-child(1) { transition-delay: 30ms; }
+.drawer.open .nav-btn:nth-child(2) { transition-delay: 55ms; }
+.drawer.open .nav-btn:nth-child(3) { transition-delay: 80ms; }
+.drawer.open .nav-btn:nth-child(4) { transition-delay: 105ms; }
+.drawer.open .nav-btn:nth-child(5) { transition-delay: 130ms; }
+.drawer.open .drawer-bottom { transition-delay: 155ms; }
 
-/* Download icon subtle nudge on hover */
+.drawer.open .nav-btn:hover,
+.drawer.open .nav-btn:active,
+.drawer.open .nav-btn:focus-visible,
+.drawer.open .drawer-bottom:hover,
+.drawer.open .drawer-bottom:focus-within {
+  transition-delay: 0ms;
+}
+
+.drawer.open .nav-btn:hover {
+  transform: translateX(3px);
+}
+
+.drawer.open .nav-btn:active {
+  transform: translateX(1px) scale(0.98);
+}
+
+.nav-btn svg {
+  transition: color 200ms var(--ease-smooth), transform 200ms var(--ease-smooth);
+}
+
+.drawer-install-btn {
+  transition:
+    background-color 200ms var(--ease-smooth),
+    border-color 200ms var(--ease-smooth),
+    color 200ms var(--ease-smooth),
+    box-shadow 200ms var(--ease-smooth),
+    transform 160ms var(--ease-smooth);
+}
+
 .drawer-install-btn svg {
-  transition: transform 200ms var(--ease);
+  transition: transform 200ms var(--ease-smooth);
+}
+
+.drawer-install-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 12px rgba(27, 94, 60, 0.22);
 }
 
 .drawer-install-btn:hover svg {
   transform: translateY(2px);
 }
 
-/* Theme toggle icon transition */
-#btn-theme-toggle svg {
-  animation: themeIconIn 260ms var(--ease);
+.drawer-install-btn:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: none;
 }
 
-/* Tactile icon & button press */
+/* Theme toggle icon transition */
+#btn-theme-toggle svg {
+  animation: themeIconIn 260ms var(--ease-smooth);
+}
+
+/* Tactile icon button press */
 .icon-btn {
   transition:
-    background-color var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease),
-    transform 120ms var(--ease);
+    background-color 180ms var(--ease-smooth),
+    border-color 180ms var(--ease-smooth),
+    color 180ms var(--ease-smooth),
+    transform 140ms var(--ease-smooth);
 }
 
 .icon-btn:active {
   transform: scale(0.92);
 }
 
-.preset-chip:active {
-  transform: scale(0.96);
+/* Silky popup dialogues & toasts */
+.modal-backdrop {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: opacity 260ms var(--ease-smooth), visibility 0s linear 260ms;
+}
+
+.modal-backdrop.open {
+  transition: opacity 260ms var(--ease-smooth), visibility 0s linear 0s;
+}
+
+.modal {
+  transform: translateY(14px) scale(0.96);
+  transition:
+    transform 280ms var(--ease-smooth),
+    opacity 220ms var(--ease-smooth),
+    background-color 240ms var(--ease-smooth),
+    border-color 240ms var(--ease-smooth);
+}
+
+.toast {
+  transform: translateY(12px) scale(0.96);
+  transition:
+    opacity 260ms var(--ease-smooth),
+    transform 280ms var(--ease-smooth);
+}
+
+.toast.show {
+  transform: translateY(0) scale(1);
 }
 
 /* Richer progress bars & milestones */
 .ruler-fill {
-  transition: transform 520ms var(--ease);
+  transition: transform 520ms var(--ease-smooth);
 }
 
 .block-mini-fill {
-  transition: transform 380ms var(--ease);
+  transition: transform 380ms var(--ease-smooth);
 }
 
 .milestone-cell {
-  transition: border-top-color 320ms var(--ease), color 240ms var(--ease);
+  transition: border-top-color 320ms var(--ease-smooth), color 240ms var(--ease-smooth);
 }
 
 /* Tactile drop-box stamping & checkmark scale-in */
+.drop-box {
+  transition:
+    background-color 160ms var(--ease-smooth),
+    border-color 160ms var(--ease-smooth),
+    transform 140ms var(--ease-smooth);
+}
+
 .drop-box svg {
   transform: scale(0.5);
-  transition: opacity 160ms var(--ease), transform 220ms var(--ease);
+  transition: opacity 160ms var(--ease-smooth), transform 220ms var(--ease-smooth);
 }
 
 .drop-box.checked svg {
@@ -1625,15 +1886,15 @@ body.onboarding #page-goal .page-header {
 }
 
 .drop-box.pop {
-  animation: dropStamp 240ms var(--ease);
+  animation: dropStamp 240ms var(--ease-smooth);
 }
 
 .block-card.just-completed {
-  animation: blockCompletePulse 620ms var(--ease);
+  animation: blockCompletePulse 640ms var(--ease-smooth);
 }
 
 .tag-done {
-  animation: badgeIn 220ms var(--ease);
+  animation: badgeIn 220ms var(--ease-smooth);
 }
 
 .kpi-value {
@@ -1642,7 +1903,7 @@ body.onboarding #page-goal .page-header {
 }
 
 .kpi-value.bump {
-  animation: kpiBump 260ms var(--ease);
+  animation: kpiBump 260ms var(--ease-smooth);
 }
 
 /* Accessibility: Reduced motion */
