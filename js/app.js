@@ -1,42 +1,71 @@
 (function () {
   const BLOCK_SIZE = 100;
   const MAX_DROPS = 5000;
-  const STORAGE_KEY = 'moneybox_custom_v2';
-  const LEGACY_STORAGE_KEY = 'moneybox_32000_v1';
+  const MAX_ACTIVITY = 500;
+  const MAX_ACTIVITY_DATES = 1500;
+  const STORAGE_KEY = 'moneybox_goals_v1';
+  const LEGACY_CUSTOM_KEY = 'moneybox_custom_v2';
+  const LEGACY_FIXED_KEY = 'moneybox_32000_v1';
   const THEME_KEY = 'moneybox_theme_v1';
 
   const CHECK_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>';
+  const PAGE_LABELS = {
+    dashboard: 'Home',
+    checklist: 'Checklist',
+    goals: 'Goals',
+    activity: 'Activity',
+    goal: 'Goal setup',
+    settings: 'Settings'
+  };
 
+  /* Multi-goal state */
+  let goals = [];
+  let activeGoalId = null;
+
+  /* Active goal working state (synced to active goal object) */
   let config = { currency: '₱', target: 32000, drop: 20 };
   let totalDrops = Math.ceil(config.target / config.drop);
   let totalBlocks = Math.ceil(totalDrops / BLOCK_SIZE);
   let checked = new Uint8Array(totalDrops);
   let blockDates = {};
   let activityLog = [];
+  let activityDates = [];
+  let sequentialLock = true;
   let undoStack = [];
-  const MAX_ACTIVITY = 50;
+
   let currentFilter = 'all';
   let currentActivityFilter = 'all';
+  let currentGoalsFilter = 'active';
   let hasSavedGoal = false;
+  let goalFormMode = 'edit'; // 'onboarding' | 'create' | 'edit'
+  let pendingImportGoals = null;
+  let pendingDeleteGoalId = null;
+  let statsInitialized = false;
 
+  /* DOM refs */
   const gridEl = document.getElementById('blocks-grid');
+  const goalsGridEl = document.getElementById('goals-grid');
+  const goalSwitcher = document.getElementById('goal-switcher');
   const jumpSelect = document.getElementById('jump-block');
   const deductBtn = document.getElementById('btn-deduct-1');
   const dashDeductBtn = document.getElementById('dash-deduct-1');
   const undoBtn = document.getElementById('btn-undo');
   const dashUndoBtn = document.getElementById('dash-undo');
+  const mobAdd1Btn = document.getElementById('mob-add-1');
+  const mobAdd5Btn = document.getElementById('mob-add-5');
+  const mobDeduct1Btn = document.getElementById('mob-deduct-1');
+  const mobUndoBtn = document.getElementById('mob-undo');
   const toastContainer = document.getElementById('toast-container');
   const saveNote = document.getElementById('save-note');
-  const resetModal = document.getElementById('reset-modal');
-  const installAppBtn = document.getElementById('btn-install-app');
-  const installModal = document.getElementById('install-modal');
-  const installSteps = document.getElementById('install-steps');
-  const installCloseBtn = document.getElementById('btn-install-close');
 
+  const inputGoalName = document.getElementById('input-goal-name');
   const inputCurrency = document.getElementById('input-currency');
   const inputTarget = document.getElementById('input-target');
   const inputDrop = document.getElementById('input-drop');
+  const inputTargetDate = document.getElementById('input-target-date');
+  const inputSeqLock = document.getElementById('input-seq-lock');
   const inputKeep = document.getElementById('input-keep-progress');
+  const settingSeqLock = document.getElementById('setting-seq-lock');
   const goalPreview = document.getElementById('goal-preview');
   const applyGoalBtn = document.getElementById('btn-goal-apply');
 
@@ -46,7 +75,50 @@
   const menuCloseBtn = document.getElementById('btn-menu-close');
   const topbarPageLabel = document.getElementById('topbar-page-label');
   const themeToggleBtn = document.getElementById('btn-theme-toggle');
-  const PAGE_LABELS = { dashboard: 'Home', checklist: 'Checklist', activity: 'Activity', goal: 'Goal setup', settings: 'Settings' };
+  const installAppBtn = document.getElementById('btn-install-app');
+
+  /* Modals */
+  const resetModal = document.getElementById('reset-modal');
+  const clearActivityModal = document.getElementById('clear-activity-modal');
+  const importModal = document.getElementById('import-modal');
+  const deleteGoalModal = document.getElementById('delete-goal-modal');
+  const installModal = document.getElementById('install-modal');
+  const installSteps = document.getElementById('install-steps');
+  const installCloseBtn = document.getElementById('btn-install-close');
+
+  const ALL_MODALS = [resetModal, clearActivityModal, importModal, deleteGoalModal, installModal].filter(Boolean);
+  let activeModal = null;
+  let lastModalReturnFocus = null;
+
+  /* Date & number helpers */
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function pad3(n) {
+    return String(n).padStart(3, '0');
+  }
+
+  function isoDateKey(d) {
+    const dt = d || new Date();
+    return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
+  }
+
+  function parseIsoDate(key) {
+    if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+    const parts = key.split('-').map(Number);
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (Number.isNaN(dt.getTime())) return null;
+    return dt;
+  }
+
+  function mondayWeekKey(dateObj) {
+    const dt = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    const day = dt.getDay(); // 0=Sun..6=Sat
+    const diff = day === 0 ? -6 : 1 - day;
+    dt.setDate(dt.getDate() + diff);
+    return isoDateKey(dt);
+  }
 
   function todayLabel() {
     return new Date().toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -56,12 +128,175 @@
     return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
-  function formatMoney(n) {
-    return config.currency + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  function formatMoneyWith(currency, n) {
+    return currency + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
   }
 
-  function pad3(n) {
-    return String(n).padStart(3, '0');
+  function formatMoney(n) {
+    return formatMoneyWith(config.currency, n);
+  }
+
+  function formatShortDate(key) {
+    const dt = parseIsoDate(key);
+    if (!dt) return '';
+    return dt.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function generateGoalId() {
+    return 'goal-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function defaultGoalName(currency, target) {
+    return formatMoneyWith(currency, target) + ' moneybox';
+  }
+
+  function sanitizeGoalName(name, currency, target) {
+    const cleaned = typeof name === 'string' ? name.trim().slice(0, 40) : '';
+    return cleaned || defaultGoalName(currency, target);
+  }
+
+  function bitsToArray(bits, drops) {
+    const arr = new Uint8Array(drops);
+    if (typeof bits === 'string') {
+      const len = Math.min(bits.length, drops);
+      for (let i = 0; i < len; i++) arr[i] = bits[i] === '1' ? 1 : 0;
+    }
+    return arr;
+  }
+
+  function arrayToBits(arr, drops) {
+    let bits = '';
+    for (let i = 0; i < drops; i++) bits += arr[i] ? '1' : '0';
+    return bits;
+  }
+
+  function calcDropsFor(goal) {
+    return Math.max(1, Math.ceil(goal.target / goal.drop));
+  }
+
+  function dropValueFor(goal, drops, idx) {
+    if (idx === drops - 1) {
+      const rem = goal.target - (drops - 1) * goal.drop;
+      return rem > 0 ? rem : goal.drop;
+    }
+    return goal.drop;
+  }
+
+  function computeSavedForGoal(goal) {
+    const drops = calcDropsFor(goal);
+    const bits = typeof goal.bits === 'string' ? goal.bits : '';
+    const len = Math.min(bits.length, drops);
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < len; i++) {
+      if (bits[i] === '1') {
+        count++;
+        sum += dropValueFor(goal, drops, i);
+      }
+    }
+    return { saved: sum, count, drops };
+  }
+
+  function normalizeActivityDates(rawDates, rawLog, rawBlockDates) {
+    const set = new Set();
+    if (Array.isArray(rawDates)) {
+      rawDates.forEach((d) => {
+        if (parseIsoDate(d)) set.add(d);
+      });
+    }
+    if (Array.isArray(rawLog)) {
+      rawLog.forEach((item) => {
+        if (!item) return;
+        if (item.kind === 'plus' && parseIsoDate(item.date)) {
+          set.add(item.date);
+        } else if (item.kind === 'plus' && typeof item.time === 'string') {
+          const parsed = new Date(item.time.split('·')[0].trim());
+          if (!Number.isNaN(parsed.getTime())) set.add(isoDateKey(parsed));
+        }
+      });
+    }
+    if (set.size === 0 && rawBlockDates && typeof rawBlockDates === 'object') {
+      Object.values(rawBlockDates).forEach((lbl) => {
+        if (typeof lbl !== 'string') return;
+        const parsed = new Date(lbl);
+        if (!Number.isNaN(parsed.getTime())) set.add(isoDateKey(parsed));
+      });
+    }
+    const sorted = Array.from(set).sort();
+    return sorted.length > MAX_ACTIVITY_DATES ? sorted.slice(sorted.length - MAX_ACTIVITY_DATES) : sorted;
+  }
+
+  function normalizeGoalObject(raw, fallbackId) {
+    if (!raw || typeof raw !== 'object') return null;
+    const rawCfg = raw.config && typeof raw.config === 'object' ? raw.config : raw;
+    const target = Number(rawCfg.target);
+    const drop = Number(rawCfg.drop);
+    if (!Number.isFinite(target) || !Number.isFinite(drop) || target <= 0 || drop <= 0 || drop > target) {
+      return null;
+    }
+    const drops = Math.ceil(target / drop);
+    if (drops > MAX_DROPS) return null;
+
+    const currency = typeof rawCfg.currency === 'string' && rawCfg.currency ? rawCfg.currency : '₱';
+    const name = sanitizeGoalName(raw.name, currency, target);
+    const targetDate = parseIsoDate(raw.targetDate) ? raw.targetDate : '';
+    const bitsRaw = typeof raw.bits === 'string' ? raw.bits : '';
+    const arr = bitsToArray(bitsRaw, drops);
+    const blockDatesObj = (raw.blockDates && typeof raw.blockDates === 'object') ? { ...raw.blockDates } : {};
+    const logArr = Array.isArray(raw.activityLog) ? raw.activityLog.slice(0, MAX_ACTIVITY) : [];
+    const datesArr = normalizeActivityDates(raw.activityDates, logArr, blockDatesObj);
+    const nowIso = new Date().toISOString();
+
+    return {
+      id: (typeof raw.id === 'string' && raw.id) ? raw.id : (fallbackId || generateGoalId()),
+      name,
+      currency,
+      target,
+      drop,
+      targetDate,
+      sequentialLock: raw.sequentialLock !== false,
+      archived: raw.archived === true,
+      bits: arrayToBits(arr, drops),
+      blockDates: blockDatesObj,
+      activityDates: datesArr,
+      activityLog: logArr,
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowIso,
+      updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso
+    };
+  }
+
+  function getActiveGoal() {
+    if (!goals.length) return null;
+    return goals.find((g) => g.id === activeGoalId) || goals[0];
+  }
+
+  function syncActiveGoalToObject() {
+    const g = getActiveGoal();
+    if (!g) return;
+    g.currency = config.currency;
+    g.target = config.target;
+    g.drop = config.drop;
+    g.sequentialLock = sequentialLock;
+    g.bits = arrayToBits(checked, totalDrops);
+    g.blockDates = blockDates;
+    g.activityLog = activityLog;
+    g.activityDates = activityDates;
+    g.updatedAt = new Date().toISOString();
+  }
+
+  function loadActiveGoalIntoWorkingState() {
+    const g = getActiveGoal();
+    if (!g) return;
+    activeGoalId = g.id;
+    config = { currency: g.currency, target: g.target, drop: g.drop };
+    recalcDimensions();
+    checked = bitsToArray(g.bits, totalDrops);
+    blockDates = (g.blockDates && typeof g.blockDates === 'object') ? { ...g.blockDates } : {};
+    activityLog = Array.isArray(g.activityLog) ? g.activityLog.slice(0, MAX_ACTIVITY) : [];
+    activityDates = Array.isArray(g.activityDates) ? g.activityDates.slice() : [];
+    sequentialLock = g.sequentialLock !== false;
+    undoStack = [];
+    syncUndoButtons();
   }
 
   function dropValue(idx) {
@@ -103,6 +338,85 @@
     totalBlocks = Math.ceil(totalDrops / BLOCK_SIZE);
   }
 
+  function computeStreakInfo(datesList) {
+    const clean = Array.isArray(datesList) ? datesList.filter((d) => !!parseIsoDate(d)) : [];
+    const daySet = new Set(clean);
+    const activeDays = daySet.size;
+    if (activeDays === 0) return { weeklyStreak: 0, activeDays: 0 };
+
+    const weekSet = new Set();
+    daySet.forEach((key) => {
+      const dt = parseIsoDate(key);
+      if (dt) weekSet.add(mondayWeekKey(dt));
+    });
+
+    const today = new Date();
+    const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    let currentWeekKey = mondayWeekKey(cursor);
+    if (!weekSet.has(currentWeekKey)) {
+      cursor.setDate(cursor.getDate() - 7);
+      currentWeekKey = mondayWeekKey(cursor);
+      if (!weekSet.has(currentWeekKey)) {
+        return { weeklyStreak: 0, activeDays };
+      }
+    }
+
+    let streak = 0;
+    while (weekSet.has(mondayWeekKey(cursor))) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 7);
+    }
+    return { weeklyStreak: streak, activeDays };
+  }
+
+  function computePaceInfo(target, saved, targetDateStr, currency) {
+    const remMoney = Math.max(0, target - saved);
+    if (remMoney === 0) {
+      return {
+        label: 'Goal reached',
+        sub: targetDateStr ? 'Target date: ' + formatShortDate(targetDateStr) : 'All drops logged',
+        state: 'done'
+      };
+    }
+    if (!targetDateStr) {
+      return {
+        label: 'No target date',
+        sub: 'Add a date in Goal setup',
+        state: 'none'
+      };
+    }
+    const targetDt = parseIsoDate(targetDateStr);
+    if (!targetDt) {
+      return { label: 'No target date', sub: 'Add a date in Goal setup', state: 'none' };
+    }
+    const now = new Date();
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((targetDt.getTime() - todayMidnight.getTime()) / 86400000);
+
+    if (diffDays < 0) {
+      const late = Math.abs(diffDays);
+      return {
+        label: 'Past target by ' + late + 'd',
+        sub: formatMoneyWith(currency, remMoney) + ' left · ' + formatShortDate(targetDateStr),
+        state: 'alert'
+      };
+    }
+    if (diffDays === 0) {
+      return {
+        label: 'Due today',
+        sub: formatMoneyWith(currency, remMoney) + ' remaining',
+        state: 'alert'
+      };
+    }
+    const perDay = remMoney / diffDays;
+    const perWeek = Math.min(remMoney, perDay * 7);
+    return {
+      label: formatMoneyWith(currency, Math.ceil(perWeek)) + ' / wk',
+      sub: formatMoneyWith(currency, Math.ceil(perDay)) + '/day · ' + diffDays + (diffDays === 1 ? ' day left' : ' days left'),
+      state: 'active'
+    };
+  }
+
   /* Theme */
   function applyTheme(theme) {
     const next = theme === 'dark' ? 'dark' : 'light';
@@ -127,37 +441,95 @@
     try { localStorage.setItem(THEME_KEY, next); } catch (err) {}
   });
 
+  /* Accessible Modal Manager with Focus Trap */
+  function getFocusableElements(container) {
+    return Array.from(
+      container.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ).filter((el) => el.offsetParent !== null);
+  }
+
+  function openModal(modalEl, focusEl, returnFocusEl) {
+    if (!modalEl) return;
+    if (activeModal && activeModal !== modalEl) activeModal.classList.remove('open');
+    activeModal = modalEl;
+    lastModalReturnFocus = returnFocusEl || document.activeElement;
+    modalEl.classList.add('open');
+    const target = focusEl || getFocusableElements(modalEl)[0];
+    if (target && typeof target.focus === 'function') {
+      requestAnimationFrame(() => target.focus({ preventScroll: true }));
+    }
+  }
+
+  function closeModal(modalEl) {
+    const target = modalEl || activeModal;
+    if (!target) return;
+    target.classList.remove('open');
+    if (activeModal === target) {
+      activeModal = null;
+      const restore = lastModalReturnFocus;
+      lastModalReturnFocus = null;
+      if (restore && restore !== document.body && restore.offsetParent !== null && typeof restore.focus === 'function') {
+        restore.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  ALL_MODALS.forEach((modal) => {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal(modal);
+    });
+  });
+
   /* Drawer */
   function openDrawer() {
     navDrawer.classList.add('open');
     drawerBackdrop.classList.add('open');
     menuOpenBtn.setAttribute('aria-expanded', 'true');
-    menuCloseBtn.focus();
+    menuCloseBtn.focus({ preventScroll: true });
   }
 
   function closeDrawer(restoreFocus) {
     navDrawer.classList.remove('open');
     drawerBackdrop.classList.remove('open');
     menuOpenBtn.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) menuOpenBtn.focus();
+    if (restoreFocus) menuOpenBtn.focus({ preventScroll: true });
   }
 
   menuOpenBtn.addEventListener('click', openDrawer);
   menuCloseBtn.addEventListener('click', () => closeDrawer(true));
   drawerBackdrop.addEventListener('click', () => closeDrawer(true));
+
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (resetModal.classList.contains('open')) {
-      resetModal.classList.remove('open');
-      document.getElementById('btn-reset').focus();
-    } else if (installModal && installModal.classList.contains('open')) {
-      installModal.classList.remove('open');
-      menuOpenBtn.focus();
-    } else if (navDrawer.classList.contains('open')) {
-      closeDrawer(true);
+    if (e.key === 'Escape') {
+      if (activeModal) {
+        e.preventDefault();
+        closeModal(activeModal);
+      } else if (navDrawer.classList.contains('open')) {
+        e.preventDefault();
+        closeDrawer(true);
+      }
+      return;
+    }
+
+    if (e.key === 'Tab' && activeModal) {
+      const focusable = getFocusableElements(activeModal);
+      if (!focusable.length) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
 
+  /* Sliding tab indicators */
   let navTransitionToken = 0;
   let currentPageId = null;
 
@@ -193,7 +565,56 @@
 
   window.addEventListener('resize', () => syncAllTabIndicators(true));
 
-  function navigateTo(pageId, immediate) {
+  function updateQuickBarVisibility(pageId) {
+    const show = pageId === 'dashboard' || pageId === 'checklist';
+    document.body.classList.toggle('hide-quick-bar', !show);
+  }
+
+  function populateGoalForm(mode) {
+    goalFormMode = mode;
+    const heading = document.getElementById('goal-page-heading');
+    const sub = document.getElementById('goal-page-sub');
+    const keepWrap = document.querySelector('.keep-progress-wrap');
+
+    if (mode === 'onboarding') {
+      heading.textContent = 'Set moneybox goal';
+      sub.textContent = 'Name your first goal, target amount, and drop value to build your checklist';
+      applyGoalBtn.textContent = 'Start tracking';
+      if (keepWrap) keepWrap.style.display = 'none';
+      inputGoalName.value = '';
+      inputCurrency.value = '₱';
+      inputTarget.value = 0;
+      inputDrop.value = 20;
+      inputTargetDate.value = '';
+      inputSeqLock.checked = true;
+    } else if (mode === 'create') {
+      heading.textContent = 'New goal';
+      sub.textContent = 'Create another savings goal with its own checklist and streak';
+      applyGoalBtn.textContent = 'Create goal';
+      if (keepWrap) keepWrap.style.display = 'none';
+      inputGoalName.value = '';
+      inputCurrency.value = config.currency || '₱';
+      inputTarget.value = 0;
+      inputDrop.value = 20;
+      inputTargetDate.value = '';
+      inputSeqLock.checked = true;
+    } else {
+      const g = getActiveGoal();
+      heading.textContent = 'Edit goal';
+      sub.textContent = 'Update target amount, drop value, target date, or block order';
+      applyGoalBtn.textContent = 'Save changes';
+      if (keepWrap) keepWrap.style.display = '';
+      inputGoalName.value = g ? g.name : '';
+      inputCurrency.value = config.currency;
+      inputTarget.value = config.target;
+      inputDrop.value = config.drop;
+      inputTargetDate.value = g && g.targetDate ? g.targetDate : '';
+      inputSeqLock.checked = sequentialLock;
+    }
+    updateGoalPreview();
+  }
+
+  function navigateTo(pageId, immediate, opts) {
     closeDrawer();
     const target = document.getElementById('page-' + pageId);
     if (!target) return;
@@ -203,6 +624,14 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
+    document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+      const active = btn.dataset.page === pageId;
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+
+    updateQuickBarVisibility(pageId);
 
     const nextLabel = PAGE_LABELS[pageId] || 'Home';
     if (topbarPageLabel.textContent !== nextLabel) {
@@ -215,10 +644,12 @@
     }
 
     if (pageId === 'goal') {
-      inputCurrency.value = config.currency;
-      inputTarget.value = hasSavedGoal ? config.target : 0;
-      inputDrop.value = config.drop;
-      updateGoalPreview();
+      const mode = (opts && opts.goalMode) ? opts.goalMode : (hasSavedGoal ? 'edit' : 'onboarding');
+      populateGoalForm(mode);
+    } else if (pageId === 'goals') {
+      renderGoalsPage();
+    } else if (pageId === 'settings') {
+      settingSeqLock.checked = sequentialLock;
     }
 
     if (currentPageId === pageId && target.classList.contains('active')) {
@@ -254,46 +685,66 @@
     setTimeout(showTarget, 130);
   }
 
-  /* Persistence */
+  /* Persistence & Legacy Migration */
   function loadState() {
     try {
-      let raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) raw = localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      hasSavedGoal = true;
-
-      if (data.config && data.config.target > 0 && data.config.drop > 0) {
-        config = {
-          currency: typeof data.config.currency === 'string' && data.config.currency ? data.config.currency : '₱',
-          target: Number(data.config.target),
-          drop: Number(data.config.drop)
-        };
+      const rawV5 = localStorage.getItem(STORAGE_KEY);
+      if (rawV5) {
+        const data = JSON.parse(rawV5);
+        if (Array.isArray(data.goals) && data.goals.length > 0) {
+          goals = data.goals.map((g, i) => normalizeGoalObject(g, 'goal-' + (i + 1))).filter(Boolean);
+          if (goals.length > 0) {
+            activeGoalId = goals.some((g) => g.id === data.activeGoalId) ? data.activeGoalId : goals[0].id;
+            hasSavedGoal = true;
+            loadActiveGoalIntoWorkingState();
+            return;
+          }
+        }
       }
-      recalcDimensions();
-      checked = new Uint8Array(totalDrops);
 
-      if (typeof data.bits === 'string') {
-        const len = Math.min(data.bits.length, totalDrops);
-        for (let i = 0; i < len; i++) checked[i] = data.bits[i] === '1' ? 1 : 0;
+      // Migrate legacy single-goal storage seamlessly
+      const legacyRaw = localStorage.getItem(LEGACY_CUSTOM_KEY) || localStorage.getItem(LEGACY_FIXED_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw);
+        const migrated = normalizeGoalObject({
+          id: 'goal-1',
+          name: legacy.name || 'My moneybox',
+          config: legacy.config || { currency: '₱', target: 32000, drop: 20 },
+          bits: legacy.bits || '',
+          blockDates: legacy.blockDates || {},
+          activityLog: Array.isArray(legacy.activityLog) ? legacy.activityLog : [],
+          sequentialLock: true,
+          archived: false
+        }, 'goal-1');
+        if (migrated) {
+          goals = [migrated];
+          activeGoalId = migrated.id;
+          hasSavedGoal = true;
+          loadActiveGoalIntoWorkingState();
+          saveState();
+          return;
+        }
       }
-      if (data.blockDates && typeof data.blockDates === 'object') blockDates = data.blockDates;
-      if (Array.isArray(data.activityLog)) activityLog = data.activityLog.slice(0, MAX_ACTIVITY);
     } catch (err) {
       saveNote.textContent = 'Session only';
     }
   }
 
   function saveState() {
+    if (!goals.length) {
+      hasSavedGoal = false;
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (err) {}
+      return;
+    }
     hasSavedGoal = true;
+    syncActiveGoalToObject();
     try {
-      let bits = '';
-      for (let i = 0; i < totalDrops; i++) bits += checked[i] ? '1' : '0';
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        config,
-        bits,
-        blockDates,
-        activityLog,
+        version: 5,
+        activeGoalId,
+        goals,
         updatedAt: new Date().toISOString()
       }));
       saveNote.textContent = 'Saved ' + timeStampLabel();
@@ -302,11 +753,23 @@
     }
   }
 
+  function recordTodayActivityDate() {
+    const todayKey = isoDateKey();
+    if (!activityDates.includes(todayKey)) {
+      activityDates.push(todayKey);
+      activityDates.sort();
+      if (activityDates.length > MAX_ACTIVITY_DATES) {
+        activityDates.splice(0, activityDates.length - MAX_ACTIVITY_DATES);
+      }
+    }
+  }
+
   function logActivity(label, kind) {
     activityLog.unshift({
       label,
       kind: kind || 'neutral',
-      time: todayLabel() + ' · ' + timeStampLabel()
+      time: todayLabel() + ' · ' + timeStampLabel(),
+      date: isoDateKey()
     });
     if (activityLog.length > MAX_ACTIVITY) activityLog.length = MAX_ACTIVITY;
     renderActivity();
@@ -320,7 +783,6 @@
 
     if (clearBtn) clearBtn.disabled = activityLog.length === 0;
 
-    // Dashboard: display only 3 most recent activity cards
     if (dashWrap) {
       dashWrap.innerHTML = '';
       if (!activityLog.length) {
@@ -333,15 +795,19 @@
           const card = document.createElement('div');
           card.className = 'activity-mini-card';
           const cls = item.kind === 'plus' ? 'act-label plus' : (item.kind === 'minus' ? 'act-label minus' : 'act-label');
-          card.innerHTML = '<span class="' + cls + '"></span><span class="act-time"></span>';
-          card.firstChild.textContent = item.label;
-          card.lastChild.textContent = item.time;
+          const lbl = document.createElement('span');
+          lbl.className = cls;
+          lbl.textContent = item.label;
+          const time = document.createElement('span');
+          time.className = 'act-time';
+          time.textContent = item.time;
+          card.appendChild(lbl);
+          card.appendChild(time);
           dashWrap.appendChild(card);
         });
       }
     }
 
-    // Activity page: full filtered log
     if (list) {
       list.innerHTML = '';
       const filtered = currentActivityFilter === 'all'
@@ -360,15 +826,21 @@
           const li = document.createElement('li');
           li.className = 'activity-item';
           const cls = item.kind === 'plus' ? 'act-label plus' : (item.kind === 'minus' ? 'act-label minus' : 'act-label');
-          li.innerHTML = '<span class="' + cls + '"></span><span class="act-time"></span>';
-          li.firstChild.textContent = item.label;
-          li.lastChild.textContent = item.time;
+          const lbl = document.createElement('span');
+          lbl.className = cls;
+          lbl.textContent = item.label;
+          const time = document.createElement('span');
+          time.className = 'act-time';
+          time.textContent = item.time;
+          li.appendChild(lbl);
+          li.appendChild(time);
           list.appendChild(li);
         });
       }
     }
   }
 
+  /* Toasts */
   function showToast(msg) {
     const el = document.createElement('div');
     el.className = 'toast';
@@ -379,6 +851,38 @@
       el.classList.remove('show');
       setTimeout(() => el.remove(), 300);
     }, 2200);
+  }
+
+  function showUpdateToast() {
+    if (toastContainer.querySelector('.toast-update')) return;
+    const el = document.createElement('div');
+    el.className = 'toast toast-update';
+
+    const msg = document.createElement('span');
+    msg.className = 'toast-update-msg';
+    msg.textContent = 'New version ready';
+
+    const reloadBtn = document.createElement('button');
+    reloadBtn.type = 'button';
+    reloadBtn.className = 'toast-action-btn';
+    reloadBtn.textContent = 'Reload';
+    reloadBtn.addEventListener('click', () => window.location.reload());
+
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'toast-dismiss-btn';
+    dismissBtn.setAttribute('aria-label', 'Dismiss update notification');
+    dismissBtn.textContent = '×';
+    dismissBtn.addEventListener('click', () => {
+      el.classList.remove('show');
+      setTimeout(() => el.remove(), 300);
+    });
+
+    el.appendChild(msg);
+    el.appendChild(reloadBtn);
+    el.appendChild(dismissBtn);
+    toastContainer.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
   }
 
   function burstConfetti() {
@@ -449,6 +953,7 @@
   }
 
   function isBlockLocked(b) {
+    if (!sequentialLock) return false;
     if (b <= 1) return false;
     const prev = blockBounds(b - 1);
     return countBlock(b - 1) < prev.size;
@@ -473,14 +978,43 @@
     }
   }
 
+  function syncUndoButtons() {
+    const noUndo = undoStack.length === 0;
+    undoBtn.disabled = noUndo;
+    dashUndoBtn.disabled = noUndo;
+    if (mobUndoBtn) mobUndoBtn.disabled = noUndo;
+  }
+
+  function renderGoalSwitcher() {
+    if (!goalSwitcher) return;
+    goalSwitcher.innerHTML = '';
+    const activeGoals = goals.filter((g) => !g.archived);
+    const current = getActiveGoal();
+    const list = activeGoals.slice();
+    if (current && current.archived) list.push(current);
+
+    list.forEach((g) => {
+      const opt = document.createElement('option');
+      opt.value = g.id;
+      opt.textContent = g.name + (g.archived ? ' (Archived)' : '');
+      if (g.id === activeGoalId) opt.selected = true;
+      goalSwitcher.appendChild(opt);
+    });
+    goalSwitcher.hidden = goals.length === 0;
+  }
+
   function updateConfigChrome() {
-    document.title = formatMoney(config.target) + ' — Moneybox';
+    const g = getActiveGoal();
+    const goalTitle = g ? g.name : formatMoney(config.target) + ' moneybox';
+    document.title = goalTitle + ' — Moneybox';
     document.getElementById('sidebar-target').textContent = formatMoney(config.target) + ' target';
-    document.getElementById('dash-title').textContent = formatMoney(config.target) + ' moneybox';
+    document.getElementById('dash-title').textContent = goalTitle;
     document.getElementById('dash-subtitle').textContent =
       totalDrops.toLocaleString('en-US') + ' drops at ' + formatMoney(config.drop) + ' each';
-    document.getElementById('checklist-subtitle').textContent =
-      'Select a square to record a ' + formatMoney(config.drop) + ' drop — complete each block to unlock the next';
+    document.getElementById('checklist-heading').textContent = g ? g.name : 'Checklist';
+    document.getElementById('checklist-subtitle').textContent = sequentialLock
+      ? 'Select a square to record a ' + formatMoney(config.drop) + ' drop — complete each block to unlock the next'
+      : 'Select any square to record a ' + formatMoney(config.drop) + ' drop (free order)';
     document.getElementById('stat-target-sub').textContent = 'of ' + formatMoney(config.target);
     document.getElementById('stat-total-drops-sub').textContent = 'of ' + totalDrops.toLocaleString('en-US') + ' boxes';
     document.getElementById('btn-add-1').textContent = '+1 drop (' + formatMoney(config.drop) + ')';
@@ -489,10 +1023,13 @@
     document.getElementById('btn-add-10').textContent = '+10 (' + formatMoney(config.drop * 10) + ')';
     document.getElementById('dash-add-5').textContent = '+5 (' + formatMoney(config.drop * 5) + ')';
     document.getElementById('dash-add-10').textContent = '+10 (' + formatMoney(config.drop * 10) + ')';
+    if (mobAdd1Btn) mobAdd1Btn.textContent = '+1 (' + formatMoney(config.drop) + ')';
+    if (mobAdd5Btn) mobAdd5Btn.textContent = '+5';
     deductBtn.textContent = '−1 drop (−' + formatMoney(config.drop) + ')';
     dashDeductBtn.textContent = '−1 drop';
     document.getElementById('tab-all').textContent = 'All (' + totalBlocks + ')';
     document.getElementById('progress-bar-role').setAttribute('aria-valuemax', String(totalDrops));
+    settingSeqLock.checked = sequentialLock;
 
     const msRow = document.getElementById('milestones-row');
     msRow.innerHTML = '';
@@ -503,6 +1040,9 @@
       div.innerHTML = '<strong>' + ms.pct + '%</strong><span>' + formatMoney(ms.amount) + '</span>';
       msRow.appendChild(div);
     });
+
+    renderGoalSwitcher();
+    requestAnimationFrame(() => syncAllTabIndicators(true));
   }
 
   function applyChanges(changes, toastMsg, logKind) {
@@ -518,57 +1058,53 @@
     if (undoStack.length > 40) undoStack.shift();
 
     touchedBlocks.forEach(syncBlockDate);
-    const newSaved = computeSaved(checked);
+    if (logKind === 'plus') recordTodayActivityDate();
 
-    if (toastMsg) logActivity(toastMsg, logKind);
+    const newSaved = computeSaved(checked);
+    logActivity(toastMsg || ('Updated ' + changes.length + ' drop(s)'), logKind);
     saveState();
     updateStats();
-    for (let b = 1; b <= totalBlocks; b++) updateBlockUI(b);
-    if (currentFilter !== 'all') renderBlocks();
-
+    touchedBlocks.forEach(updateBlockUI);
+    for (let b = 1; b <= totalBlocks; b++) {
+      if (!touchedBlocks.has(b)) updateBlockUI(b);
+    }
+    syncUndoButtons();
     if (toastMsg) showToast(toastMsg);
-    checkMilestones(prevSaved, newSaved);
-    const noUndo = undoStack.length === 0;
-    undoBtn.disabled = noUndo;
-    dashUndoBtn.disabled = noUndo;
+    if (newSaved > prevSaved) checkMilestones(prevSaved, newSaved);
   }
 
   function addNextDrops(count) {
     const changes = [];
-    let addedValue = 0;
     for (let i = 0; i < totalDrops && changes.length < count; i++) {
-      if (!checked[i]) {
-        changes.push({ idx: i, prev: 0, next: 1 });
-        addedValue += dropValue(i);
-      }
+      if (checked[i] === 0) changes.push({ idx: i, prev: 0, next: 1 });
     }
     if (!changes.length) {
       showToast('All drops are checked');
       return;
     }
+    let addedVal = 0;
+    for (const ch of changes) addedVal += dropValue(ch.idx);
     applyChanges(
       changes,
-      '+' + changes.length + ' drop' + (changes.length > 1 ? 's' : '') + ' (' + formatMoney(addedValue) + ')',
+      'Added ' + changes.length + ' drop' + (changes.length > 1 ? 's' : '') + ' (+' + formatMoney(addedVal) + ')',
       'plus'
     );
   }
 
   function deductLastDrops(count) {
     const changes = [];
-    let removedValue = 0;
     for (let i = totalDrops - 1; i >= 0 && changes.length < count; i--) {
-      if (checked[i]) {
-        changes.push({ idx: i, prev: 1, next: 0 });
-        removedValue += dropValue(i);
-      }
+      if (checked[i] === 1) changes.push({ idx: i, prev: 1, next: 0 });
     }
     if (!changes.length) {
       showToast('No drops to deduct');
       return;
     }
+    let removedVal = 0;
+    for (const ch of changes) removedVal += dropValue(ch.idx);
     applyChanges(
       changes,
-      '−' + changes.length + ' drop' + (changes.length > 1 ? 's' : '') + ' (−' + formatMoney(removedValue) + ')',
+      'Deducted ' + changes.length + ' drop' + (changes.length > 1 ? 's' : '') + ' (−' + formatMoney(removedVal) + ')',
       'minus'
     );
   }
@@ -582,14 +1118,11 @@
       touchedBlocks.add(Math.floor(ch.idx / BLOCK_SIZE) + 1);
     }
     touchedBlocks.forEach(syncBlockDate);
-    logActivity('Undid ' + batch.length + ' box' + (batch.length > 1 ? 'es' : ''), 'neutral');
+    logActivity('Undid last change', 'neutral');
     saveState();
     updateStats();
     for (let b = 1; b <= totalBlocks; b++) updateBlockUI(b);
-    if (currentFilter !== 'all') renderBlocks();
-    const noUndo = undoStack.length === 0;
-    undoBtn.disabled = noUndo;
-    dashUndoBtn.disabled = noUndo;
+    syncUndoButtons();
     showToast('Undid last change');
   }
 
@@ -603,8 +1136,6 @@
       jumpSelect.appendChild(opt);
     }
   }
-
-  let statsInitialized = false;
 
   function triggerAnim(el, cls, durationMs) {
     if (!el) return;
@@ -671,11 +1202,29 @@
 
     deductBtn.disabled = total === 0;
     dashDeductBtn.disabled = total === 0;
+    if (mobDeduct1Btn) mobDeduct1Btn.disabled = total === 0;
 
     getMilestoneTargets().forEach((ms, idx) => {
       const cell = document.getElementById('ms-' + idx);
       if (cell) cell.classList.toggle('reached', saved >= ms.amount);
     });
+
+    // Streak & target-date pace insights
+    const { weeklyStreak, activeDays } = computeStreakInfo(activityDates);
+    document.getElementById('stat-streak').textContent =
+      weeklyStreak + (weeklyStreak === 1 ? ' wk streak' : ' wk streak');
+    document.getElementById('stat-active-days').textContent =
+      activeDays + (activeDays === 1 ? ' active day' : ' active days');
+
+    const g = getActiveGoal();
+    const pace = computePaceInfo(config.target, saved, g ? g.targetDate : '', config.currency);
+    document.getElementById('stat-pace').textContent = pace.label;
+    document.getElementById('stat-pace-sub').textContent = pace.sub;
+    const paceWrap = document.getElementById('pace-insight');
+    if (paceWrap) {
+      paceWrap.classList.toggle('pace-alert', pace.state === 'alert');
+      paceWrap.classList.toggle('pace-done', pace.state === 'done');
+    }
   }
 
   function updateBlockUI(b) {
@@ -764,54 +1313,55 @@
     const cnt = countBlock(b);
     const isDone = cnt === size;
     const locked = isBlockLocked(b);
-    const targetCumulative = formatMoney(cumulativeAt(end));
 
-    const card = document.createElement('section');
+    const card = document.createElement('article');
     card.className = 'block-card' + (isDone ? ' completed' : '') + (locked ? ' locked' : '');
     card.id = 'block-' + b;
 
-    const header = document.createElement('div');
-    header.className = 'block-header';
-    header.innerHTML =
+    const head = document.createElement('div');
+    head.className = 'block-head';
+    head.innerHTML =
       '<div>' +
-        '<div class="block-title">' +
-          'Block ' + b + ' · ' + targetCumulative +
-          ' <span class="tag-quiet tag-done" style="display:' + (isDone ? 'inline-block' : 'none') + '">Done</span>' +
-          ' <span class="tag-quiet tag-locked" style="display:' + (locked && !isDone ? 'inline-block' : 'none') + '">Locked</span>' +
-        '</div>' +
-        '<div class="block-sub">#' + pad3(start + 1) + '–' + pad3(end) + '</div>' +
+        '<h3 class="block-title">Block ' + b + ' · ' + formatMoney(cumulativeAt(end)) + '</h3>' +
+        '<div class="block-range">#' + pad3(start + 1) + '–' + pad3(end) + '</div>' +
       '</div>' +
-      '<div class="block-count">' + pad3(cnt) + ' / ' + pad3(size) + '</div>';
-    card.appendChild(header);
+      '<div class="block-status">' +
+        '<span class="tag-locked" style="display:' + ((locked && !isDone) ? 'inline-block' : 'none') + '">Locked</span>' +
+        '<span class="tag-done" style="display:' + (isDone ? 'inline-block' : 'none') + '">Done</span>' +
+        '<span class="block-count">' + pad3(cnt) + ' / ' + pad3(size) + '</span>' +
+      '</div>';
+    card.appendChild(head);
 
-    const mini = document.createElement('div');
-    mini.className = 'block-mini-bar';
-    mini.innerHTML = '<div class="block-mini-fill" style="transform:scaleX(' + (cnt / size).toFixed(4) + ')"></div>';
-    card.appendChild(mini);
+    const bar = document.createElement('div');
+    bar.className = 'block-mini-bar';
+    const fill = document.createElement('div');
+    fill.className = 'block-mini-fill';
+    fill.style.transform = 'scaleX(' + (cnt / size).toFixed(4) + ')';
+    bar.appendChild(fill);
+    card.appendChild(bar);
 
     if (size === BLOCK_SIZE) {
-      const quad = document.createElement('div');
-      quad.className = 'quad-container';
-      const qStarts = [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]];
-      for (let rowHalf = 0; rowHalf < 2; rowHalf++) {
-        for (let colHalf = 0; colHalf < 2; colHalf++) {
-          const sg = document.createElement('div');
-          sg.className = 'subgrid';
-          for (let r = 0; r < 5; r++) {
-            const rowOffset = (rowHalf * 5 + r) * 10;
-            for (let c = 0; c < 5; c++) {
-              sg.appendChild(makeDropButton(start + rowOffset + qStarts[colHalf][c], locked));
-            }
+      const quadContainer = document.createElement('div');
+      quadContainer.className = 'quad-container';
+      for (let q = 0; q < 4; q++) {
+        const quad = document.createElement('div');
+        quad.className = 'quadrant';
+        const rowOffset = Math.floor(q / 2) * 5;
+        const colOffset = (q % 2) * 5;
+        for (let r = 0; r < 5; r++) {
+          for (let c = 0; c < 5; c++) {
+            const idx = start + (rowOffset + r) * 10 + (colOffset + c);
+            quad.appendChild(makeDropButton(idx, locked));
           }
-          quad.appendChild(sg);
         }
+        quadContainer.appendChild(quad);
       }
-      card.appendChild(quad);
+      card.appendChild(quadContainer);
     } else {
-      const pg = document.createElement('div');
-      pg.className = 'partial-grid';
-      for (let i = start; i < end; i++) pg.appendChild(makeDropButton(i, locked));
-      card.appendChild(pg);
+      const partial = document.createElement('div');
+      partial.className = 'partial-grid';
+      for (let idx = start; idx < end; idx++) partial.appendChild(makeDropButton(idx, locked));
+      card.appendChild(partial);
     }
 
     const footerText = (locked && cnt === 0)
@@ -869,11 +1419,233 @@
     triggerAnim(gridEl, 'filter-swap', 260);
   }
 
+  /* Goals Overview Page */
+  function formatCurrencyTotals(goalList) {
+    const totals = {};
+    goalList.forEach((g) => {
+      const { saved } = computeSavedForGoal(g);
+      totals[g.currency] = (totals[g.currency] || 0) + saved;
+    });
+    const keys = Object.keys(totals);
+    if (!keys.length) return '₱0';
+    return keys.map((cur) => formatMoneyWith(cur, totals[cur])).join(' · ');
+  }
+
+  function switchActiveGoal(goalId, goToDashboard) {
+    if (!goals.some((g) => g.id === goalId)) return;
+    if (goalId !== activeGoalId) {
+      syncActiveGoalToObject();
+      activeGoalId = goalId;
+      statsInitialized = false;
+      loadActiveGoalIntoWorkingState();
+      saveState();
+      updateConfigChrome();
+      populateJumpSelect();
+      updateStats();
+      renderActivity();
+      renderBlocks();
+    }
+    if (goToDashboard) navigateTo('dashboard');
+  }
+
+  function renderGoalsPage() {
+    syncActiveGoalToObject();
+    const activeGoals = goals.filter((g) => !g.archived);
+    const archivedGoals = goals.filter((g) => g.archived);
+
+    document.getElementById('goals-active-count').textContent = String(activeGoals.length);
+    document.getElementById('goals-archived-sub').textContent =
+      archivedGoals.length + ' archived';
+    document.getElementById('goals-combined-saved').textContent = formatCurrencyTotals(activeGoals);
+
+    let list = goals;
+    if (currentGoalsFilter === 'active') list = activeGoals;
+    else if (currentGoalsFilter === 'archived') list = archivedGoals;
+
+    document.getElementById('goals-count-meta').textContent =
+      list.length + (list.length === 1 ? ' goal' : ' goals');
+
+    goalsGridEl.innerHTML = '';
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      const msg = document.createElement('p');
+      msg.textContent = currentGoalsFilter === 'archived'
+        ? 'No archived goals yet'
+        : 'No active goals yet';
+      empty.appendChild(msg);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-primary';
+      btn.textContent = currentGoalsFilter === 'archived' ? 'Show active goals' : '+ Create a goal';
+      btn.addEventListener('click', () => {
+        if (currentGoalsFilter === 'archived') setGoalsFilter('active');
+        else navigateTo('goal', false, { goalMode: 'create' });
+      });
+      empty.appendChild(btn);
+      goalsGridEl.appendChild(empty);
+      return;
+    }
+
+    list.forEach((g) => {
+      const { saved, count, drops } = computeSavedForGoal(g);
+      const ratio = g.target > 0 ? Math.min(1, saved / g.target) : 0;
+      const pct = Math.round(ratio * 100);
+      const isDone = saved >= g.target;
+      const isCurrent = g.id === activeGoalId;
+      const streak = computeStreakInfo(g.activityDates);
+      const pace = computePaceInfo(g.target, saved, g.targetDate, g.currency);
+
+      const card = document.createElement('article');
+      card.className = 'goal-card' + (isCurrent ? ' is-active-goal' : '') + (g.archived ? ' is-archived' : '');
+
+      const head = document.createElement('div');
+      head.className = 'goal-card-head';
+      const titleWrap = document.createElement('div');
+      const h3 = document.createElement('h3');
+      h3.className = 'goal-card-title';
+      h3.textContent = g.name;
+      const sub = document.createElement('p');
+      sub.className = 'goal-card-sub';
+      sub.textContent = count.toLocaleString('en-US') + ' / ' + drops.toLocaleString('en-US') + ' drops · ' + formatMoneyWith(g.currency, g.drop);
+      titleWrap.appendChild(h3);
+      titleWrap.appendChild(sub);
+
+      const badges = document.createElement('div');
+      badges.className = 'goal-badges';
+      if (isCurrent) {
+        const b = document.createElement('span');
+        b.className = 'goal-badge badge-active';
+        b.textContent = 'Current';
+        badges.appendChild(b);
+      }
+      if (isDone) {
+        const b = document.createElement('span');
+        b.className = 'goal-badge badge-done';
+        b.textContent = 'Done';
+        badges.appendChild(b);
+      }
+      if (g.archived) {
+        const b = document.createElement('span');
+        b.className = 'goal-badge';
+        b.textContent = 'Archived';
+        badges.appendChild(b);
+      }
+      head.appendChild(titleWrap);
+      head.appendChild(badges);
+      card.appendChild(head);
+
+      const statsRow = document.createElement('div');
+      statsRow.className = 'goal-card-stats';
+      const savedEl = document.createElement('span');
+      savedEl.className = 'goal-card-saved';
+      savedEl.textContent = formatMoneyWith(g.currency, saved) + ' / ' + formatMoneyWith(g.currency, g.target);
+      const pctEl = document.createElement('span');
+      pctEl.className = 'goal-card-pct';
+      pctEl.textContent = pct + '%';
+      statsRow.appendChild(savedEl);
+      statsRow.appendChild(pctEl);
+      card.appendChild(statsRow);
+
+      const bar = document.createElement('div');
+      bar.className = 'goal-card-bar';
+      const fill = document.createElement('div');
+      fill.className = 'goal-card-bar-fill';
+      fill.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+      bar.appendChild(fill);
+      card.appendChild(bar);
+
+      const meta = document.createElement('div');
+      meta.className = 'goal-card-meta';
+      const parts = [streak.weeklyStreak + ' wk streak'];
+      if (g.targetDate) parts.push(pace.label);
+      if (g.sequentialLock === false) parts.push('Free order');
+      meta.textContent = parts.join(' · ');
+      card.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'goal-card-actions';
+
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'btn btn-sm ' + (isCurrent ? '' : 'btn-primary');
+      openBtn.textContent = isCurrent ? 'Open' : 'Switch';
+      openBtn.addEventListener('click', () => switchActiveGoal(g.id, true));
+      actions.appendChild(openBtn);
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-sm';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => {
+        switchActiveGoal(g.id, false);
+        navigateTo('goal', false, { goalMode: 'edit' });
+      });
+      actions.appendChild(editBtn);
+
+      const archBtn = document.createElement('button');
+      archBtn.type = 'button';
+      archBtn.className = 'btn btn-sm';
+      archBtn.textContent = g.archived ? 'Restore' : 'Archive';
+      archBtn.addEventListener('click', () => {
+        g.archived = !g.archived;
+        if (g.archived && g.id === activeGoalId) {
+          const nextActive = goals.find((item) => !item.archived && item.id !== g.id);
+          if (nextActive) {
+            activeGoalId = nextActive.id;
+            statsInitialized = false;
+            loadActiveGoalIntoWorkingState();
+            updateConfigChrome();
+            populateJumpSelect();
+            updateStats();
+            renderActivity();
+            renderBlocks();
+          }
+        }
+        saveState();
+        renderGoalSwitcher();
+        renderGoalsPage();
+        showToast(g.archived ? 'Goal archived' : 'Goal restored');
+      });
+      actions.appendChild(archBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-sm btn-danger btn-delete-goal';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', () => {
+        pendingDeleteGoalId = g.id;
+        document.getElementById('delete-goal-desc').textContent =
+          'Delete "' + g.name + '" and its progress (' + formatMoneyWith(g.currency, saved) + ' saved)? This cannot be undone.';
+        openModal(deleteGoalModal, document.getElementById('btn-delete-goal-cancel'), delBtn);
+      });
+      actions.appendChild(delBtn);
+
+      card.appendChild(actions);
+      goalsGridEl.appendChild(card);
+    });
+  }
+
+  function setGoalsFilter(filter) {
+    currentGoalsFilter = filter;
+    let group = null;
+    document.querySelectorAll('.tab-btn[data-goals-filter]').forEach((btn) => {
+      const active = btn.dataset.goalsFilter === filter;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (!group) group = btn.closest('.tab-group');
+    });
+    syncTabIndicator(group, false);
+    renderGoalsPage();
+    triggerAnim(goalsGridEl, 'filter-swap', 260);
+  }
+
+  /* Goal form preview & submit */
   function updateGoalPreview() {
     const cur = inputCurrency.value || '₱';
     const t = Number(inputTarget.value);
     const d = Number(inputDrop.value);
-    const fmt = (n) => cur + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const fmt = (n) => formatMoneyWith(cur, n);
 
     if (t === 0 && Number.isFinite(d) && d > 0) {
       goalPreview.className = 'preview-box';
@@ -912,7 +1684,7 @@
     applyGoalBtn.disabled = false;
   }
 
-  function applyNewGoal() {
+  function applyGoalForm() {
     const cur = inputCurrency.value || '₱';
     const t = Number(inputTarget.value);
     const d = Number(inputDrop.value);
@@ -920,10 +1692,58 @@
     const newDrops = Math.ceil(t / d);
     if (newDrops > MAX_DROPS) return;
 
+    const name = sanitizeGoalName(inputGoalName.value, cur, t);
+    const targetDate = parseIsoDate(inputTargetDate.value) ? inputTargetDate.value : '';
+    const seqLock = inputSeqLock.checked;
+    const nowIso = new Date().toISOString();
+
+    if (goalFormMode === 'create' || goalFormMode === 'onboarding' || !goals.length) {
+      const newGoal = {
+        id: generateGoalId(),
+        name,
+        currency: cur,
+        target: t,
+        drop: d,
+        targetDate,
+        sequentialLock: seqLock,
+        archived: false,
+        bits: '0'.repeat(newDrops),
+        blockDates: {},
+        activityDates: [],
+        activityLog: [{
+          label: 'Goal created — ' + formatMoneyWith(cur, t) + ' (' + formatMoneyWith(cur, d) + '/drop)',
+          kind: 'neutral',
+          time: todayLabel() + ' · ' + timeStampLabel(),
+          date: isoDateKey()
+        }],
+        createdAt: nowIso,
+        updatedAt: nowIso
+      };
+      if (goals.length) syncActiveGoalToObject();
+      goals.push(newGoal);
+      activeGoalId = newGoal.id;
+      hasSavedGoal = true;
+      statsInitialized = false;
+      loadActiveGoalIntoWorkingState();
+      saveState();
+      updateConfigChrome();
+      populateJumpSelect();
+      updateStats();
+      renderActivity();
+      setFilter('all');
+      document.body.classList.remove('onboarding');
+      navigateTo('dashboard');
+      showToast('Goal ready — ' + newGoal.name);
+      return;
+    }
+
+    // Edit existing active goal
+    const g = getActiveGoal();
     const keepProgress = inputKeep.checked && hasSavedGoal;
     const oldChecked = checked;
 
     config = { currency: cur, target: t, drop: d };
+    sequentialLock = seqLock;
     recalcDimensions();
     checked = new Uint8Array(totalDrops);
 
@@ -932,32 +1752,40 @@
       for (let i = 0; i < copyLen; i++) checked[i] = oldChecked[i];
     }
 
+    if (g) {
+      g.name = name;
+      g.targetDate = targetDate;
+      g.sequentialLock = seqLock;
+    }
+
     blockDates = {};
     for (let b = 1; b <= totalBlocks; b++) syncBlockDate(b);
     undoStack = [];
-    undoBtn.disabled = true;
-    dashUndoBtn.disabled = true;
+    syncUndoButtons();
 
-    logActivity('Goal set to ' + formatMoney(config.target) + ' (' + formatMoney(config.drop) + '/drop)', 'neutral');
+    logActivity('Goal updated to ' + formatMoney(config.target) + ' (' + formatMoney(config.drop) + '/drop)', 'neutral');
     saveState();
     updateConfigChrome();
     populateJumpSelect();
     updateStats();
     setFilter('all');
-    document.body.classList.remove('onboarding');
-    document.getElementById('goal-page-heading').textContent = 'Goal setup';
-    document.getElementById('goal-page-sub').textContent = 'Choose a target amount and drop value to build the checklist';
-    applyGoalBtn.textContent = 'Generate checklist';
     navigateTo('dashboard');
-    showToast('Checklist ready — ' + totalDrops.toLocaleString('en-US') + ' drops');
+    showToast('Goal updated');
   }
 
   /* Navigation listeners */
-  document.querySelectorAll('.nav-btn').forEach(btn => {
+  document.querySelectorAll('.nav-btn, .bottom-nav-btn').forEach(btn => {
     btn.addEventListener('click', () => navigateTo(btn.dataset.page));
   });
   document.getElementById('dash-open-checklist').addEventListener('click', () => navigateTo('checklist'));
-  document.getElementById('dash-go-goal').addEventListener('click', () => navigateTo('goal'));
+  document.getElementById('dash-go-goal').addEventListener('click', () => navigateTo('goal', false, { goalMode: 'edit' }));
+  document.getElementById('dash-open-activity').addEventListener('click', () => navigateTo('activity'));
+  document.getElementById('btn-new-goal').addEventListener('click', () => navigateTo('goal', false, { goalMode: 'create' }));
+
+  goalSwitcher.addEventListener('change', () => {
+    const id = goalSwitcher.value;
+    if (id) switchActiveGoal(id, false);
+  });
 
   /* Grid event delegation */
   gridEl.addEventListener('click', (e) => {
@@ -974,11 +1802,12 @@
       const val = dropValue(idx);
       applyChanges(
         [{ idx, prev, next }],
-        (next ? 'Checked #' : 'Unchecked #') + (idx + 1) + ' (' + (next ? '+' : '−') + formatMoney(val) + ')',
+        (next ? 'Added ' : 'Removed ') + 'drop #' + (idx + 1) + ' (' + (next ? '+' : '−') + formatMoney(val) + ')',
         next ? 'plus' : 'minus'
       );
       return;
     }
+
     const fillBtn = e.target.closest('.btn-fill-block');
     if (fillBtn) {
       const b = Number(fillBtn.dataset.block);
@@ -988,34 +1817,37 @@
       }
       const { start, end } = blockBounds(b);
       const changes = [];
-      let valSum = 0;
-      for (let i = start; i < end; i++) {
-        if (!checked[i]) {
-          changes.push({ idx: i, prev: 0, next: 1 });
-          valSum += dropValue(i);
-        }
+      for (let i = start; i < end; i++) if (checked[i] === 0) changes.push({ idx: i, prev: 0, next: 1 });
+      if (changes.length) {
+        let sum = 0;
+        for (const ch of changes) sum += dropValue(ch.idx);
+        applyChanges(changes, 'Filled block ' + b + ' (+' + formatMoney(sum) + ')', 'plus');
       }
-      applyChanges(changes, 'Filled block ' + b + ' (+' + formatMoney(valSum) + ')', 'plus');
       return;
     }
+
     const clearBtn = e.target.closest('.btn-clear-block');
     if (clearBtn) {
       const b = Number(clearBtn.dataset.block);
       const { start, end } = blockBounds(b);
       const changes = [];
-      for (let i = start; i < end; i++) {
-        if (checked[i]) changes.push({ idx: i, prev: 1, next: 0 });
+      for (let i = start; i < end; i++) if (checked[i] === 1) changes.push({ idx: i, prev: 1, next: 0 });
+      if (changes.length) {
+        let sum = 0;
+        for (const ch of changes) sum += dropValue(ch.idx);
+        applyChanges(changes, 'Cleared block ' + b + ' (−' + formatMoney(sum) + ')', 'minus');
       }
-      applyChanges(changes, 'Cleared block ' + b, 'minus');
     }
   });
 
-  /* Goal setup events */
-  applyGoalBtn.addEventListener('click', applyNewGoal);
-  document.getElementById('btn-goal-cancel').addEventListener('click', () => navigateTo('dashboard'));
-  inputCurrency.addEventListener('change', updateGoalPreview);
+  /* Goal form listeners */
   inputTarget.addEventListener('input', updateGoalPreview);
   inputDrop.addEventListener('input', updateGoalPreview);
+  inputCurrency.addEventListener('change', updateGoalPreview);
+  applyGoalBtn.addEventListener('click', applyGoalForm);
+  document.getElementById('btn-goal-cancel').addEventListener('click', () => {
+    navigateTo(goalFormMode === 'create' ? 'goals' : 'dashboard');
+  });
 
   document.getElementById('target-presets').addEventListener('click', (e) => {
     const chip = e.target.closest('[data-target]');
@@ -1030,20 +1862,29 @@
     updateGoalPreview();
   });
 
-  /* Quick actions */
+  /* Quick actions (desktop + mobile sticky bar) */
   document.getElementById('btn-add-1').addEventListener('click', () => addNextDrops(1));
   document.getElementById('dash-add-1').addEventListener('click', () => addNextDrops(1));
+  if (mobAdd1Btn) mobAdd1Btn.addEventListener('click', () => addNextDrops(1));
   document.getElementById('btn-add-5').addEventListener('click', () => addNextDrops(5));
   document.getElementById('dash-add-5').addEventListener('click', () => addNextDrops(5));
+  if (mobAdd5Btn) mobAdd5Btn.addEventListener('click', () => addNextDrops(5));
   document.getElementById('btn-add-10').addEventListener('click', () => addNextDrops(10));
   document.getElementById('dash-add-10').addEventListener('click', () => addNextDrops(10));
   deductBtn.addEventListener('click', () => deductLastDrops(1));
   dashDeductBtn.addEventListener('click', () => deductLastDrops(1));
+  if (mobDeduct1Btn) mobDeduct1Btn.addEventListener('click', () => deductLastDrops(1));
   undoBtn.addEventListener('click', undoLast);
   dashUndoBtn.addEventListener('click', undoLast);
+  if (mobUndoBtn) mobUndoBtn.addEventListener('click', undoLast);
 
+  /* Segmented filters */
   document.querySelectorAll('.tab-btn[data-filter]').forEach(btn => {
     btn.addEventListener('click', () => setFilter(btn.dataset.filter));
+  });
+
+  document.querySelectorAll('.tab-btn[data-goals-filter]').forEach(btn => {
+    btn.addEventListener('click', () => setGoalsFilter(btn.dataset.goalsFilter));
   });
 
   document.querySelectorAll('.tab-btn[data-act-filter]').forEach(btn => {
@@ -1062,13 +1903,18 @@
     });
   });
 
-  document.getElementById('dash-open-activity').addEventListener('click', () => navigateTo('activity'));
-
-  document.getElementById('btn-clear-activity').addEventListener('click', () => {
+  /* Clear activity with confirmation */
+  const clearActBtn = document.getElementById('btn-clear-activity');
+  clearActBtn.addEventListener('click', () => {
     if (!activityLog.length) return;
+    openModal(clearActivityModal, document.getElementById('btn-clear-act-cancel'), clearActBtn);
+  });
+  document.getElementById('btn-clear-act-cancel').addEventListener('click', () => closeModal(clearActivityModal));
+  document.getElementById('btn-clear-act-confirm').addEventListener('click', () => {
     activityLog = [];
     saveState();
     renderActivity();
+    closeModal(clearActivityModal);
     showToast('Activity history cleared');
   });
 
@@ -1081,24 +1927,32 @@
     jumpSelect.value = '';
   });
 
-  /* Settings: export, import, print, reset */
+  /* Settings: block lock toggle */
+  settingSeqLock.addEventListener('change', () => {
+    sequentialLock = settingSeqLock.checked;
+    const g = getActiveGoal();
+    if (g) g.sequentialLock = sequentialLock;
+    saveState();
+    updateConfigChrome();
+    renderBlocks();
+    showToast(sequentialLock ? 'Sequential locking enabled' : 'Free-order checking enabled');
+  });
+
+  /* Settings: export, import (with Replace/Merge preview), print, reset */
   document.getElementById('btn-export').addEventListener('click', () => {
-    let bits = '';
-    for (let i = 0; i < totalDrops; i++) bits += checked[i] ? '1' : '0';
+    syncActiveGoalToObject();
     const payload = JSON.stringify({
-      app: 'moneybox_custom',
-      version: 4,
+      app: 'moneybox_goals',
+      version: 5,
       exportedAt: new Date().toISOString(),
-      config,
-      bits,
-      blockDates,
-      activityLog
+      activeGoalId,
+      goals
     }, null, 2);
     const blob = new Blob([payload], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'moneybox-' + config.target + '-backup.json';
+    a.download = 'moneybox-backup-' + isoDateKey() + '.json';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1107,7 +1961,9 @@
   });
 
   const importInput = document.getElementById('import-file');
-  document.getElementById('btn-import').addEventListener('click', () => importInput.click());
+  const importBtn = document.getElementById('btn-import');
+  importBtn.addEventListener('click', () => importInput.click());
+
   importInput.addEventListener('change', () => {
     const file = importInput.files[0];
     if (!file) return;
@@ -1115,33 +1971,46 @@
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result));
-        if (typeof data.bits !== 'string') {
+        let parsedGoals = [];
+
+        if (Array.isArray(data.goals)) {
+          parsedGoals = data.goals.map((g, i) => normalizeGoalObject(g, 'imp-' + (i + 1))).filter(Boolean);
+        } else if (typeof data.bits === 'string') {
+          const single = normalizeGoalObject({
+            id: 'imp-1',
+            name: data.name || 'Imported moneybox',
+            config: data.config || { currency: '₱', target: 32000, drop: 20 },
+            bits: data.bits,
+            blockDates: data.blockDates,
+            activityLog: data.activityLog,
+            sequentialLock: data.sequentialLock !== false,
+            archived: false
+          }, 'imp-1');
+          if (single) parsedGoals = [single];
+        }
+
+        if (!parsedGoals.length) {
           showToast('Invalid backup file');
           return;
         }
-        config = (data.config && data.config.target > 0 && data.config.drop > 0)
-          ? {
-              currency: typeof data.config.currency === 'string' && data.config.currency ? data.config.currency : '₱',
-              target: Number(data.config.target),
-              drop: Number(data.config.drop)
-            }
-          : { currency: '₱', target: 32000, drop: 20 };
-        recalcDimensions();
-        checked = new Uint8Array(totalDrops);
-        const len = Math.min(data.bits.length, totalDrops);
-        for (let i = 0; i < len; i++) checked[i] = data.bits[i] === '1' ? 1 : 0;
-        blockDates = (data.blockDates && typeof data.blockDates === 'object') ? data.blockDates : {};
-        activityLog = Array.isArray(data.activityLog) ? data.activityLog.slice(0, MAX_ACTIVITY) : [];
-        undoStack = [];
-        undoBtn.disabled = true;
-        dashUndoBtn.disabled = true;
-        saveState();
-        updateConfigChrome();
-        populateJumpSelect();
-        updateStats();
-        renderActivity();
-        setFilter('all');
-        showToast('Backup restored');
+
+        pendingImportGoals = parsedGoals;
+        const previewEl = document.getElementById('import-preview');
+        const totalLabel = formatCurrencyTotals(parsedGoals);
+        const goalNames = parsedGoals.slice(0, 3).map((g) => g.name).join(', ') +
+          (parsedGoals.length > 3 ? ' +' + (parsedGoals.length - 3) + ' more' : '');
+        document.getElementById('import-summary').textContent =
+          'Choose to merge these goals with your current list or replace everything on this device.';
+        previewEl.className = 'preview-box';
+        previewEl.innerHTML = '';
+        const strong = document.createElement('strong');
+        strong.textContent = parsedGoals.length + (parsedGoals.length === 1 ? ' goal' : ' goals') + ' · ' + totalLabel + ' saved';
+        previewEl.appendChild(strong);
+        previewEl.appendChild(document.createTextNode(' (' + goalNames + ')'));
+
+        const mergeBtn = document.getElementById('btn-import-merge');
+        mergeBtn.hidden = !goals.length;
+        openModal(importModal, document.getElementById('btn-import-cancel'), importBtn);
       } catch (err) {
         showToast('Could not read backup file');
       }
@@ -1150,49 +2019,114 @@
     importInput.value = '';
   });
 
+  function finishImport(mode) {
+    if (!pendingImportGoals || !pendingImportGoals.length) return;
+    if (mode === 'replace') {
+      goals = pendingImportGoals.map((g) => ({ ...g, id: generateGoalId() }));
+      activeGoalId = goals[0].id;
+    } else {
+      syncActiveGoalToObject();
+      const added = pendingImportGoals.map((g) => ({ ...g, id: generateGoalId() }));
+      goals = goals.concat(added);
+      if (!activeGoalId && goals.length) activeGoalId = goals[0].id;
+    }
+    const count = pendingImportGoals.length;
+    pendingImportGoals = null;
+    hasSavedGoal = true;
+    statsInitialized = false;
+    document.body.classList.remove('onboarding');
+    loadActiveGoalIntoWorkingState();
+    saveState();
+    updateConfigChrome();
+    populateJumpSelect();
+    updateStats();
+    renderActivity();
+    renderBlocks();
+    renderGoalsPage();
+    setFilter('all');
+    closeModal(importModal);
+    showToast(mode === 'replace'
+      ? 'Restored ' + count + (count === 1 ? ' goal' : ' goals')
+      : 'Merged ' + count + (count === 1 ? ' goal' : ' goals'));
+  }
+
+  document.getElementById('btn-import-cancel').addEventListener('click', () => {
+    pendingImportGoals = null;
+    closeModal(importModal);
+  });
+  document.getElementById('btn-import-merge').addEventListener('click', () => finishImport('merge'));
+  document.getElementById('btn-import-replace').addEventListener('click', () => finishImport('replace'));
+
+  /* Delete goal modal */
+  document.getElementById('btn-delete-goal-cancel').addEventListener('click', () => {
+    pendingDeleteGoalId = null;
+    closeModal(deleteGoalModal);
+  });
+  document.getElementById('btn-delete-goal-confirm').addEventListener('click', () => {
+    if (!pendingDeleteGoalId) return;
+    const idx = goals.findIndex((g) => g.id === pendingDeleteGoalId);
+    pendingDeleteGoalId = null;
+    if (idx === -1) {
+      closeModal(deleteGoalModal);
+      return;
+    }
+    goals.splice(idx, 1);
+    closeModal(deleteGoalModal);
+
+    if (!goals.length) {
+      activeGoalId = null;
+      hasSavedGoal = false;
+      saveState();
+      document.body.classList.add('onboarding');
+      navigateTo('goal', true, { goalMode: 'onboarding' });
+      showToast('Goal deleted');
+      return;
+    }
+
+    if (!goals.some((g) => g.id === activeGoalId)) {
+      const next = goals.find((g) => !g.archived) || goals[0];
+      activeGoalId = next.id;
+    }
+    statsInitialized = false;
+    loadActiveGoalIntoWorkingState();
+    saveState();
+    updateConfigChrome();
+    populateJumpSelect();
+    updateStats();
+    renderActivity();
+    renderBlocks();
+    renderGoalsPage();
+    showToast('Goal deleted');
+  });
+
   document.getElementById('btn-print').addEventListener('click', () => {
-    navigateTo('checklist');
+    navigateTo('checklist', true);
     setTimeout(() => window.print(), 120);
   });
 
-  document.getElementById('btn-reset').addEventListener('click', () => { resetModal.classList.add('open'); document.getElementById('btn-reset-cancel').focus(); });
-  document.getElementById('btn-reset-cancel').addEventListener('click', () => { resetModal.classList.remove('open'); document.getElementById('btn-reset').focus(); });
-  resetModal.addEventListener('click', (e) => {
-    if (e.target === resetModal) resetModal.classList.remove('open');
+  /* Reset active goal progress */
+  const resetBtn = document.getElementById('btn-reset');
+  resetBtn.addEventListener('click', () => {
+    const g = getActiveGoal();
+    document.getElementById('reset-desc').textContent =
+      'This unchecks all boxes and clears completion dates and activity for "' + (g ? g.name : 'this goal') + '". Export a backup first if you want a copy.';
+    openModal(resetModal, document.getElementById('btn-reset-cancel'), resetBtn);
   });
+  document.getElementById('btn-reset-cancel').addEventListener('click', () => closeModal(resetModal));
   document.getElementById('btn-reset-confirm').addEventListener('click', () => {
     checked.fill(0);
     blockDates = {};
     activityLog = [];
+    activityDates = [];
     undoStack = [];
-    undoBtn.disabled = true;
-    dashUndoBtn.disabled = true;
+    syncUndoButtons();
     saveState();
     updateStats();
     renderActivity();
     renderBlocks();
-    resetModal.classList.remove('open');
+    closeModal(resetModal);
     showToast('All boxes cleared');
   });
-
-  /* Init */
-  loadState();
-  recalcDimensions();
-  updateConfigChrome();
-  populateJumpSelect();
-  updateStats();
-  renderActivity();
-  renderBlocks();
-
-  if (!hasSavedGoal) {
-    document.body.classList.add('onboarding');
-    document.getElementById('goal-page-heading').textContent = 'Set moneybox goal';
-    document.getElementById('goal-page-sub').textContent = 'Enter a target amount and drop value to build your checklist';
-    applyGoalBtn.textContent = 'Start tracking';
-    navigateTo('goal', true);
-  } else {
-    navigateTo('dashboard', true);
-  }
 
   /* Install app button (nav drawer) */
   let deferredInstallPrompt = null;
@@ -1241,8 +2175,7 @@
       appendStep(['Open Moneybox anytime from your apps list, even offline.']);
     }
 
-    installModal.classList.add('open');
-    installCloseBtn.focus();
+    openModal(installModal, installCloseBtn, menuOpenBtn);
   }
 
   function updateInstallButtonVisibility() {
@@ -1287,16 +2220,27 @@
   }
 
   if (installCloseBtn && installModal) {
-    installCloseBtn.addEventListener('click', () => {
-      installModal.classList.remove('open');
-      menuOpenBtn.focus();
-    });
-    installModal.addEventListener('click', (e) => {
-      if (e.target === installModal) installModal.classList.remove('open');
-    });
+    installCloseBtn.addEventListener('click', () => closeModal(installModal));
   }
 
-  /* Offline PWA service worker */
+  /* Init */
+  loadState();
+  recalcDimensions();
+
+  if (!hasSavedGoal) {
+    document.body.classList.add('onboarding');
+    navigateTo('goal', true, { goalMode: 'onboarding' });
+  } else {
+    updateConfigChrome();
+    populateJumpSelect();
+    updateStats();
+    renderActivity();
+    renderBlocks();
+    renderGoalsPage();
+    navigateTo('dashboard', true);
+  }
+
+  /* Offline PWA service worker with actionable Reload toast */
   if (
     'serviceWorker' in navigator &&
     (location.protocol === 'https:' ||
@@ -1310,7 +2254,7 @@
           if (!worker) return;
           worker.addEventListener('statechange', () => {
             if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-              showToast('Update ready — reload to apply');
+              showUpdateToast();
             }
           });
         });
@@ -1322,4 +2266,3 @@
     navigator.storage.persist().catch(() => {});
   }
 })();
-  

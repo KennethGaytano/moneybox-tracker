@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="A lightweight, offline-first savings tracker that turns any target amount into a countable grid of bill or coin drops.">
   <meta name="theme-color" content="#f7f6f2" id="theme-color-meta">
   <meta name="mobile-web-app-capable" content="yes">
@@ -30,6 +30,7 @@
           <span class="wordmark-name">Moneybox</span>
           <span class="wordmark-meta" id="sidebar-target">₱32,000 target</span>
         </div>
+        <select class="select-input goal-switcher" id="goal-switcher" aria-label="Switch savings goal"></select>
       </div>
 
       <div class="topbar-right">
@@ -60,6 +61,10 @@
         <button type="button" class="nav-btn" data-page="checklist" role="tab" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           <span>Checklist</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="goals" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h14"/><circle cx="19" cy="12" r="2"/></svg>
+          <span>Goals</span>
         </button>
         <button type="button" class="nav-btn" data-page="activity" role="tab" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
@@ -97,7 +102,7 @@
             <h1 id="dash-title">Moneybox</h1>
             <p id="dash-subtitle">Savings ledger for ₱20 drops</p>
           </div>
-          <div class="header-actions">
+          <div class="header-actions desktop-header-actions">
             <button type="button" class="btn btn-primary" id="dash-add-1">+1 drop (₱20)</button>
             <button type="button" class="btn btn-danger" id="dash-deduct-1" disabled>−1 drop</button>
           </div>
@@ -143,6 +148,18 @@
               <span class="ruler-tick" style="left: 75%;"></span>
             </div>
             <div class="milestone-row" id="milestones-row"></div>
+            <div class="insights-strip" id="insights-strip">
+              <div class="insight-item">
+                <span class="insight-label">Streak</span>
+                <strong class="insight-value" id="stat-streak">0 wk streak</strong>
+                <span class="insight-sub" id="stat-active-days">0 active days</span>
+              </div>
+              <div class="insight-item" id="pace-insight">
+                <span class="insight-label">Pace</span>
+                <strong class="insight-value" id="stat-pace">No target date</strong>
+                <span class="insight-sub" id="stat-pace-sub">Add a date in Goal setup</span>
+              </div>
+            </div>
           </div>
 
           <div class="card">
@@ -178,7 +195,7 @@
       <section class="page" id="page-checklist" aria-label="Checklist">
         <header class="page-header">
           <div>
-            <h1>Checklist</h1>
+            <h1 id="checklist-heading">Checklist</h1>
             <p id="checklist-subtitle">Select any square to record a ₱20 drop</p>
           </div>
         </header>
@@ -210,6 +227,43 @@
         </nav>
 
         <div class="blocks-grid" id="blocks-grid"></div>
+      </section>
+
+      <!-- Page: Goals Overview -->
+      <section class="page" id="page-goals" aria-label="Goals">
+        <header class="page-header">
+          <div>
+            <h1>Goals</h1>
+            <p id="goals-subtitle">Track and switch between all your savings goals</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-primary" id="btn-new-goal">+ New goal</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid goals-summary-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Active goals</span>
+            <span class="kpi-value" id="goals-active-count">1</span>
+            <span class="kpi-sub" id="goals-archived-sub">0 archived</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Combined saved</span>
+            <span class="kpi-value accent-text" id="goals-combined-saved">₱0</span>
+            <span class="kpi-sub" id="goals-combined-note">Across active goals</span>
+          </div>
+        </div>
+
+        <div class="activity-toolbar">
+          <div class="tab-group" role="tablist" aria-label="Filter goals">
+            <button type="button" class="tab-btn active" data-goals-filter="active" role="tab" aria-selected="true">Active</button>
+            <button type="button" class="tab-btn" data-goals-filter="archived" role="tab" aria-selected="false">Archived</button>
+            <button type="button" class="tab-btn" data-goals-filter="all" role="tab" aria-selected="false">All</button>
+          </div>
+          <span class="card-meta" id="goals-count-meta">1 goal</span>
+        </div>
+
+        <div class="goals-grid" id="goals-grid"></div>
       </section>
 
       <!-- Page: Activity -->
@@ -249,9 +303,14 @@
 
         <div class="card form-card">
           <div class="form-field">
+            <label for="input-goal-name">Goal name</label>
+            <input type="text" id="input-goal-name" class="text-input text-input-sans" maxlength="40" placeholder="e.g., Emergency Fund, Travel, New Phone">
+          </div>
+
+          <div class="form-field">
             <label for="input-target">Currency and target amount</label>
             <div class="input-row">
-              <select id="input-currency" class="select-input" aria-label="Currency symbol" style="height: 40px;">
+              <select id="input-currency" class="select-input currency-select" aria-label="Currency symbol">
                 <option value="₱">₱ PHP</option>
                 <option value="$">$ USD</option>
                 <option value="€">€ EUR</option>
@@ -283,7 +342,17 @@
             </div>
           </div>
 
+          <div class="form-field">
+            <label for="input-target-date">Target date <span class="label-optional">(optional)</span></label>
+            <input type="date" id="input-target-date" class="text-input text-input-sans">
+          </div>
+
           <div class="preview-box" id="goal-preview" aria-live="polite"></div>
+
+          <label class="checkbox-line">
+            <input type="checkbox" id="input-seq-lock" checked>
+            <span>Lock blocks in sequence (complete each block to unlock the next)</span>
+          </label>
 
           <label class="checkbox-line keep-progress-wrap">
             <input type="checkbox" id="input-keep-progress" checked>
@@ -302,38 +371,75 @@
         <header class="page-header">
           <div>
             <h1>Settings</h1>
-            <p>Back up, restore, print, or clear local progress</p>
+            <p>Back up, restore, print, or manage preferences</p>
           </div>
         </header>
 
         <div class="settings-grid">
           <div class="card settings-item">
+            <h3>Block order</h3>
+            <p>Control whether the active goal unlocks blocks sequentially or lets you check any block freely.</p>
+            <label class="checkbox-line checkbox-compact">
+              <input type="checkbox" id="setting-seq-lock" checked>
+              <span>Lock blocks in sequence</span>
+            </label>
+          </div>
+
+          <div class="card settings-item">
             <h3>Export backup</h3>
-            <p>Save your goal, checked boxes, completion dates, and activity log as a JSON file.</p>
+            <p>Save all of your goals, checked boxes, streaks, and activity logs as a single JSON file.</p>
             <button type="button" class="btn" id="btn-export">Download JSON</button>
           </div>
 
           <div class="card settings-item">
             <h3>Import backup</h3>
-            <p>Restore progress from an earlier JSON export.</p>
+            <p>Restore or merge goals from a backup file. Older single-goal backups are supported too.</p>
             <button type="button" class="btn" id="btn-import">Choose file</button>
             <input type="file" id="import-file" class="hidden-input" accept="application/json">
           </div>
 
           <div class="card settings-item">
             <h3>Print checklist</h3>
-            <p>Open the checklist blocks in print view for paper tracking.</p>
+            <p>Open the active goal's checklist blocks in print view for paper tracking.</p>
             <button type="button" class="btn" id="btn-print">Print blocks</button>
           </div>
 
           <div class="card settings-item">
-            <h3>Reset progress</h3>
-            <p>Uncheck every box and clear completion dates and recent activity for this goal.</p>
-            <button type="button" class="btn btn-danger" id="btn-reset">Reset all</button>
+            <h3>Reset goal progress</h3>
+            <p>Uncheck every box and clear completion dates and recent activity for the active goal.</p>
+            <button type="button" class="btn btn-danger" id="btn-reset">Reset goal</button>
           </div>
         </div>
       </section>
     </main>
+
+    <!-- Mobile Sticky Quick-Add Bar -->
+    <div class="mobile-quick-bar" id="mobile-quick-bar" aria-label="Quick drop actions">
+      <button type="button" class="btn btn-primary btn-sm" id="mob-add-1">+1</button>
+      <button type="button" class="btn btn-sm" id="mob-add-5">+5</button>
+      <button type="button" class="btn btn-danger btn-sm" id="mob-deduct-1" disabled>−1</button>
+      <button type="button" class="btn btn-sm" id="mob-undo" disabled>Undo</button>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile navigation">
+      <button type="button" class="bottom-nav-btn active" data-page="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-page="checklist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Checklist</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-page="goals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h14"/><circle cx="19" cy="12" r="2"/></svg>
+        <span>Goals</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-page="activity">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+        <span>Activity</span>
+      </button>
+    </nav>
   </div>
 
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
@@ -342,10 +448,48 @@
   <div class="modal-backdrop" id="reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-title">
     <div class="modal">
       <h2 id="reset-title">Reset progress</h2>
-      <p id="reset-desc">This unchecks all boxes and clears completion dates and activity. Export a backup first if you want a copy.</p>
+      <p id="reset-desc">This unchecks all boxes and clears completion dates and activity for this goal. Export a backup first if you want a copy.</p>
       <div class="modal-actions">
         <button type="button" class="btn" id="btn-reset-cancel">Cancel</button>
-        <button type="button" class="btn btn-danger" id="btn-reset-confirm">Reset all</button>
+        <button type="button" class="btn btn-danger" id="btn-reset-confirm">Reset goal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear activity confirmation -->
+  <div class="modal-backdrop" id="clear-activity-modal" role="dialog" aria-modal="true" aria-labelledby="clear-act-title">
+    <div class="modal">
+      <h2 id="clear-act-title">Clear activity history</h2>
+      <p>This removes the saved activity log entries for this goal. Your checked boxes and saving streak will be kept.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-clear-act-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-clear-act-confirm">Clear history</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import backup preview -->
+  <div class="modal-backdrop" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <div class="modal">
+      <h2 id="import-title">Import backup</h2>
+      <p id="import-summary">Review the backup before importing.</p>
+      <div class="preview-box" id="import-preview"></div>
+      <div class="modal-actions modal-actions-wrap">
+        <button type="button" class="btn" id="btn-import-cancel">Cancel</button>
+        <button type="button" class="btn" id="btn-import-merge">Merge</button>
+        <button type="button" class="btn btn-primary" id="btn-import-replace">Replace all</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete goal confirmation -->
+  <div class="modal-backdrop" id="delete-goal-modal" role="dialog" aria-modal="true" aria-labelledby="delete-goal-title">
+    <div class="modal">
+      <h2 id="delete-goal-title">Delete goal</h2>
+      <p id="delete-goal-desc">This permanently removes this goal and its progress from this device.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-delete-goal-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-delete-goal-confirm">Delete</button>
       </div>
     </div>
   </div>
