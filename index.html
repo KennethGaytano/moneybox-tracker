@@ -10,13 +10,51 @@
   <meta name="apple-mobile-web-app-title" content="Moneybox">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Moneybox</title>
+  <script>
+    (function () {
+      var modes = ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay'];
+      var installed = window.navigator.standalone === true || (window.matchMedia && modes.some(function (mode) {
+        return window.matchMedia('(display-mode: ' + mode + ')').matches;
+      }));
+      if (!installed) document.documentElement.classList.add('install-gated');
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/install-gate.css">
+  <link rel="stylesheet" href="css/tutorial.css">
 </head>
 <body>
+  <section class="install-gate" id="install-gate" aria-labelledby="install-gate-title">
+    <div class="install-gate-card">
+      <div class="install-gate-top">
+        <img class="install-gate-icon" src="icons/icon-192.png" alt="" width="64" height="64">
+        <div>
+          <span class="install-gate-kicker">Moneybox</span>
+          <p class="install-gate-meta">Offline savings tracker</p>
+        </div>
+      </div>
+
+      <h1 id="install-gate-title">Install the app to continue</h1>
+      <p class="install-gate-copy" id="install-gate-copy">Moneybox is built to run from your home screen or apps list, even offline. Install it on this device, then open the installed app to start tracking your drops.</p>
+
+      <div class="install-gate-actions" id="install-gate-actions">
+        <button type="button" class="btn btn-primary install-gate-primary" id="btn-install-gate">Install Moneybox</button>
+        <button type="button" class="install-gate-help" id="btn-install-gate-help" aria-expanded="false" aria-controls="install-gate-instructions">How to install manually</button>
+      </div>
+
+      <div class="install-gate-instructions" id="install-gate-instructions" hidden>
+        <ol class="install-gate-steps" id="install-gate-steps"></ol>
+      </div>
+
+      <p class="install-gate-status" id="install-gate-status" role="status" aria-live="polite" hidden></p>
+      <p class="install-gate-note" id="install-gate-note">Already installed? Open Moneybox from your home screen or apps list. This browser tab stays locked.</p>
+    </div>
+  </section>
+
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
   <div class="layout">
@@ -375,6 +413,12 @@
             <p>Uncheck every box and clear completion dates and recent activity for the active goal.</p>
             <button type="button" class="btn btn-danger" id="btn-reset">Reset goal</button>
           </div>
+
+          <div class="card settings-item">
+            <h3>Tutorial</h3>
+            <p>Replay the quick tour that points out the main parts of Moneybox.</p>
+            <button type="button" class="btn" id="btn-replay-tutorial">Replay tutorial</button>
+          </div>
         </div>
       </section>
     </main>
@@ -477,6 +521,7 @@
     </div>
   </div>
 
+  <script src="js/tutorial.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,190 @@
+/* First-visit guided tour */
+.tutorial-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 220ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    visibility 0s linear 220ms;
+}
+
+.tutorial-layer.visible {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity 220ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    visibility 0s linear 0s;
+}
+
+.tutorial-blocker {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.tutorial-spotlight {
+  position: fixed;
+  z-index: 1;
+  border: 2px dashed #fff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(8, 8, 10, 0.74);
+  pointer-events: none;
+  transition:
+    top 260ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    left 260ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    width 260ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    height 260ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.tutorial-tooltip {
+  position: fixed;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff;
+  color: #1c1a16;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+  transition:
+    opacity 200ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform 240ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.tutorial-layer.visible .tutorial-tooltip {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.tutorial-arrow {
+  position: absolute;
+  z-index: -1;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.tutorial-tooltip[data-placement="bottom"] .tutorial-arrow {
+  top: -6px;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.tutorial-tooltip[data-placement="top"] .tutorial-arrow {
+  bottom: -6px;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.tutorial-tooltip[data-placement="right"] .tutorial-arrow {
+  left: -6px;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.tutorial-tooltip[data-placement="left"] .tutorial-arrow {
+  right: -6px;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.tutorial-text {
+  margin: 0 0 16px;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 14px;
+  line-height: 1.45;
+  color: #1c1a16;
+}
+
+.tutorial-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tutorial-count {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: #6a645b;
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial-next {
+  appearance: none;
+  min-width: 72px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #1c1a16;
+  color: #fff;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform 160ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.tutorial-next:hover {
+  background: #000;
+  transform: translateY(-1px);
+}
+
+.tutorial-next:active {
+  transform: scale(0.97);
+}
+
+.tutorial-next:focus-visible {
+  outline: 2px solid #1c1a16;
+  outline-offset: 3px;
+}
+
+.tutorial-close {
+  position: fixed;
+  z-index: 4;
+  top: max(16px, env(safe-area-inset-top, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  color: #1c1a16;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background-color 160ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform 160ms var(--ease-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.tutorial-close:hover {
+  background: #f1efe9;
+  transform: scale(1.04);
+}
+
+.tutorial-close:active {
+  transform: scale(0.96);
+}
+
+.tutorial-close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.tutorial-close svg {
+  width: 16px;
+  height: 16px;
+}

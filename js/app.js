@@ -41,6 +41,7 @@
   let pendingImportGoals = null;
   let pendingDeleteGoalId = null;
   let statsInitialized = false;
+  let showFirstVisitTutorial = false;
 
   /* DOM refs */
   const gridEl = document.getElementById('blocks-grid');
@@ -83,6 +84,16 @@
   const installModal = document.getElementById('install-modal');
   const installSteps = document.getElementById('install-steps');
   const installCloseBtn = document.getElementById('btn-install-close');
+  const installGate = document.getElementById('install-gate');
+  const installGateTitle = document.getElementById('install-gate-title');
+  const installGateCopy = document.getElementById('install-gate-copy');
+  const installGateActions = document.getElementById('install-gate-actions');
+  const installGateBtn = document.getElementById('btn-install-gate');
+  const installGateHelp = document.getElementById('btn-install-gate-help');
+  const installGateInstructions = document.getElementById('install-gate-instructions');
+  const installGateSteps = document.getElementById('install-gate-steps');
+  const installGateStatus = document.getElementById('install-gate-status');
+  const installGateNote = document.getElementById('install-gate-note');
 
   const ALL_MODALS = [resetModal, clearActivityModal, importModal, deleteGoalModal, installModal].filter(Boolean);
   let activeModal = null;
@@ -573,6 +584,18 @@
     quickActionToggle.setAttribute('aria-expanded', 'false');
     quickActionToggle.setAttribute('aria-label', 'Open quick actions');
     quickActionFab.classList.remove('open');
+  }
+
+  function isTutorialActive() {
+    return Boolean(window.MoneyboxTutorial && window.MoneyboxTutorial.isActive());
+  }
+
+  function startTutorialTour() {
+    if (!window.MoneyboxTutorial) return;
+    if (activeModal) closeModal(activeModal);
+    closeDrawer(false);
+    closeQuickActions();
+    window.MoneyboxTutorial.start();
   }
 
   function populateGoalForm(mode) {
@@ -1701,7 +1724,13 @@
       setFilter('all');
       document.body.classList.remove('onboarding');
       navigateTo('dashboard');
-      showToast('Goal ready — ' + newGoal.name);
+      showToast('Goal ready - ' + newGoal.name);
+      if (showFirstVisitTutorial) {
+        showFirstVisitTutorial = false;
+        setTimeout(() => {
+          if (window.MoneyboxTutorial && !window.MoneyboxTutorial.hasSeen()) startTutorialTour();
+        }, 420);
+      }
       return;
     }
 
@@ -2082,6 +2111,14 @@
     setTimeout(() => window.print(), 120);
   });
 
+  const replayTutorialBtn = document.getElementById('btn-replay-tutorial');
+  if (replayTutorialBtn) {
+    replayTutorialBtn.addEventListener('click', () => {
+      navigateTo('dashboard', true);
+      setTimeout(startTutorialTour, 360);
+    });
+  }
+
   /* Reset active goal progress */
   const resetBtn = document.getElementById('btn-reset');
   resetBtn.addEventListener('click', () => {
@@ -2106,17 +2143,24 @@
     showToast('All boxes cleared');
   });
 
-  /* Install app button (nav drawer) */
+  /* Install app (required gate + drawer button) */
   let deferredInstallPrompt = null;
+  let installConfirmationShown = false;
 
   function isStandaloneApp() {
-    return (
-      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-      window.navigator.standalone === true
-    );
+    const modes = ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay'];
+    if (window.matchMedia && modes.some((mode) => window.matchMedia('(display-mode: ' + mode + ')').matches)) {
+      return true;
+    }
+    return window.navigator.standalone === true;
   }
 
-  function appendStep(parts) {
+  function isInstallGateActive() {
+    return Boolean(installGate) && document.documentElement.classList.contains('install-gated');
+  }
+
+  function appendStep(parts, list) {
+    const target = list || installSteps;
     const li = document.createElement('li');
     parts.forEach((part) => {
       if (typeof part === 'string') {
@@ -2127,33 +2171,106 @@
         li.appendChild(strong);
       }
     });
-    installSteps.appendChild(li);
+    target.appendChild(li);
   }
 
-  function openInstallModal() {
-    installSteps.innerHTML = '';
+  function renderInstallSteps(list) {
+    list.innerHTML = '';
     const ua = navigator.userAgent || '';
     const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const isAndroid = /Android/i.test(ua);
 
     if (location.protocol === 'file:') {
-      appendStep(['Open the hosted ', { bold: 'https://' }, ' version of Moneybox in your browser.']);
-      appendStep(['Tap ', { bold: 'Install app' }, ' again to save it for offline use.']);
+      appendStep(['Open the hosted ', { bold: 'https://' }, ' version of Moneybox in your browser.'], list);
+      appendStep(['Tap ', { bold: 'Install app' }, ' again to save it for offline use.'], list);
     } else if (isIOS) {
-      appendStep(['Tap the ', { bold: 'Share' }, ' button in Safari.']);
-      appendStep(['Scroll down and tap ', { bold: 'Add to Home Screen' }, '.']);
-      appendStep(['Tap ', { bold: 'Add' }, ' to launch Moneybox offline like an app.']);
+      appendStep(['Tap the ', { bold: 'Share' }, ' button in Safari.'], list);
+      appendStep(['Scroll down and tap ', { bold: 'Add to Home Screen' }, '.'], list);
+      appendStep(['Tap ', { bold: 'Add' }, ' to launch Moneybox offline like an app.'], list);
     } else if (isAndroid) {
-      appendStep(['Open your browser menu (', { bold: '⋮' }, ').']);
-      appendStep(['Tap ', { bold: 'Install app' }, ' or ', { bold: 'Add to Home screen' }, '.']);
-      appendStep(['Confirm to keep Moneybox available offline.']);
+      appendStep(['Open your browser menu (', { bold: '⋮' }, ').'], list);
+      appendStep(['Tap ', { bold: 'Install app' }, ' or ', { bold: 'Add to Home screen' }, '.'], list);
+      appendStep(['Confirm to keep Moneybox available offline.'], list);
     } else {
-      appendStep(['Click the ', { bold: 'Install' }, ' icon in your browser address bar, or open the browser menu.']);
-      appendStep(['Choose ', { bold: 'Install Moneybox' }, ' (or ', { bold: 'Add to Dock' }, ' on Safari).']);
-      appendStep(['Open Moneybox anytime from your apps list, even offline.']);
+      appendStep(['Click the ', { bold: 'Install' }, ' icon in your browser address bar, or open the browser menu.'], list);
+      appendStep(['Choose ', { bold: 'Install Moneybox' }, ' (or ', { bold: 'Add to Dock' }, ' on Safari).'], list);
+      appendStep(['Open Moneybox anytime from your apps list, even offline.'], list);
     }
+  }
 
+  function openInstallModal() {
+    if (isTutorialActive()) return;
+    renderInstallSteps(installSteps);
     openModal(installModal, installCloseBtn, menuOpenBtn);
+  }
+
+  function toggleGateInstructions(show) {
+    if (!installGateInstructions || !installGateSteps) return;
+    const shouldShow = typeof show === 'boolean' ? show : installGateInstructions.hidden;
+    if (shouldShow) {
+      renderInstallSteps(installGateSteps);
+      installGateInstructions.hidden = false;
+    } else {
+      installGateInstructions.hidden = true;
+    }
+    if (installGateHelp) installGateHelp.setAttribute('aria-expanded', shouldShow ? 'true' : 'false');
+  }
+
+  function markInstallGateInstalled() {
+    if (!installGate) return;
+    installGate.classList.add('is-installed');
+    if (installGateTitle) installGateTitle.textContent = 'Moneybox is installed';
+    if (installGateCopy) installGateCopy.textContent = 'Open Moneybox from your home screen or apps list to continue. This browser tab will stay locked.';
+    if (installGateActions) installGateActions.hidden = true;
+    if (installGateInstructions) installGateInstructions.hidden = true;
+    if (installGateHelp) installGateHelp.setAttribute('aria-expanded', 'false');
+    if (installGateStatus) {
+      installGateStatus.textContent = 'Install complete. Launch the installed Moneybox app to start using it.';
+      installGateStatus.hidden = false;
+    }
+    if (installGateNote) installGateNote.hidden = true;
+  }
+
+  function handleAppInstalled() {
+    deferredInstallPrompt = null;
+    if (installAppBtn) installAppBtn.hidden = true;
+    if (isStandaloneApp()) {
+      document.documentElement.classList.remove('install-gated');
+    } else {
+      markInstallGateInstalled();
+    }
+    if (!installConfirmationShown) {
+      installConfirmationShown = true;
+      showToast('Moneybox installed');
+    }
+  }
+
+  async function requestInstall() {
+    if (isTutorialActive()) return;
+    if (deferredInstallPrompt) {
+      const promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          handleAppInstalled();
+        } else if (isInstallGateActive()) {
+          toggleGateInstructions(true);
+        }
+      } catch (err) {
+        if (isInstallGateActive()) toggleGateInstructions(true);
+        else openInstallModal();
+      }
+    } else if (isInstallGateActive()) {
+      toggleGateInstructions(true);
+    } else {
+      openInstallModal();
+    }
+  }
+
+  function syncInstallGate() {
+    document.documentElement.classList.toggle('install-gated', !isStandaloneApp());
   }
 
   function updateInstallButtonVisibility() {
@@ -2161,39 +2278,28 @@
     installAppBtn.hidden = isStandaloneApp();
   }
 
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updateInstallButtonVisibility();
+  });
+
+  window.addEventListener('appinstalled', handleAppInstalled);
+
+  if (installGateBtn) {
+    installGateBtn.addEventListener('click', requestInstall);
+  }
+
+  if (installGateHelp) {
+    installGateHelp.addEventListener('click', () => toggleGateInstructions());
+  }
+
   if (installAppBtn) {
     updateInstallButtonVisibility();
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      updateInstallButtonVisibility();
-    });
-
-    window.addEventListener('appinstalled', () => {
-      deferredInstallPrompt = null;
-      installAppBtn.hidden = true;
-      showToast('Moneybox installed');
-    });
-
-    installAppBtn.addEventListener('click', async () => {
+    installAppBtn.addEventListener('click', () => {
+      if (isTutorialActive()) return;
       closeDrawer(false);
-      if (deferredInstallPrompt) {
-        const promptEvent = deferredInstallPrompt;
-        deferredInstallPrompt = null;
-        try {
-          await promptEvent.prompt();
-          const choice = await promptEvent.userChoice;
-          if (choice && choice.outcome === 'accepted') {
-            installAppBtn.hidden = true;
-            showToast('Moneybox installed');
-          }
-        } catch (err) {
-          openInstallModal();
-        }
-      } else {
-        openInstallModal();
-      }
+      requestInstall();
     });
   }
 
@@ -2202,8 +2308,12 @@
   }
 
   /* Init */
+  syncInstallGate();
   loadState();
   recalcDimensions();
+  showFirstVisitTutorial =
+    !hasSavedGoal &&
+    !(window.MoneyboxTutorial && window.MoneyboxTutorial.hasSeen());
 
   if (!hasSavedGoal) {
     document.body.classList.add('onboarding');

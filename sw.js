@@ -1,8 +1,11 @@
-const CACHE_NAME = 'moneybox-v14';
+const CACHE_NAME = 'moneybox-v16';
 const APP_ASSETS = [
   './',
   './index.html',
   './css/styles.css',
+  './css/install-gate.css',
+  './css/tutorial.css',
+  './js/tutorial.js',
   './js/app.js',
   './manifest.webmanifest',
   './icons/icon.svg',

@@ -1,0 +1,188 @@
+html.install-gated,
+html.install-gated body {
+  overflow: hidden;
+}
+
+html.install-gated body > :not(#install-gate) {
+  display: none !important;
+}
+
+.install-gate {
+  display: none;
+}
+
+html.install-gated .install-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding:
+    max(20px, env(safe-area-inset-top, 0px))
+    max(20px, env(safe-area-inset-right, 0px))
+    max(20px, env(safe-area-inset-bottom, 0px))
+    max(20px, env(safe-area-inset-left, 0px));
+  background:
+    radial-gradient(circle at 50% 0, var(--accent-soft), transparent 55%),
+    var(--bg);
+  color: var(--text);
+}
+
+.install-gate [hidden] {
+  display: none !important;
+}
+
+.install-gate-card {
+  width: min(100%, 430px);
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.install-gate-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.install-gate-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.install-gate-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.install-gate-meta {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.install-gate-card h1 {
+  margin: 22px 0 10px;
+  font-size: clamp(24px, 5vw, 30px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.install-gate-copy {
+  margin: 0 0 24px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.install-gate-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.install-gate-primary {
+  width: 100%;
+  height: 46px;
+  border-radius: var(--r-ctrl);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.install-gate-help {
+  appearance: none;
+  align-self: center;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+  transition: color 160ms var(--ease), transform 160ms var(--ease);
+}
+
+.install-gate-help:hover {
+  color: var(--text);
+}
+
+.install-gate-help:active {
+  transform: scale(0.97);
+}
+
+.install-gate-help:focus-visible,
+.install-gate-primary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.install-gate-instructions {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+}
+
+.install-gate-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.install-gate-steps strong {
+  font-weight: 600;
+}
+
+.install-gate-status {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.install-gate-note {
+  margin: 20px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+@media (max-width: 420px) {
+  .install-gate-card {
+    padding: 22px;
+  }
+
+  .install-gate-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 13px;
+  }
+}
