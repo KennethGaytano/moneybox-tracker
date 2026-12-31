@@ -28,7 +28,7 @@
       target: '.nav-btn[data-page="goals"]',
       mobileTarget: '.bottom-nav-btn[data-page="goals"]',
       requiresDrawer: true,
-      text: 'Add more savings goals and switch between them here.'
+      text: "Add more savings goals and switch between them here. Your data stays on this phone. Back it up so you don't lose it."
     }
   ];
 

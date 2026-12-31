@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moneybox-v16';
+const CACHE_NAME = 'moneybox-v17';
 const APP_ASSETS = [
   './',
   './index.html',

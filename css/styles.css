@@ -1265,6 +1265,21 @@ html[data-theme="dark"] .select-input {
   color: var(--text-secondary);
 }
 
+.settings-item.settings-privacy {
+  grid-column: 1 / -1;
+}
+
+.privacy-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
 /* Toast */
 .toast-container {
   position: fixed;

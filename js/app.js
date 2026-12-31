@@ -3,6 +3,7 @@
   const MAX_DROPS = 5000;
   const MAX_ACTIVITY = 500;
   const MAX_ACTIVITY_DATES = 1500;
+  const SUPPORTED_CURRENCIES = ['₱', '$', '€', '£'];
   const STORAGE_KEY = 'moneybox_goals_v1';
   const LEGACY_CUSTOM_KEY = 'moneybox_custom_v2';
   const LEGACY_FIXED_KEY = 'moneybox_32000_v1';
@@ -137,6 +138,11 @@
     return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
+  function normalizeCurrency(value) {
+    const currency = typeof value === 'string' ? value.trim() : '';
+    return SUPPORTED_CURRENCIES.includes(currency) ? currency : '₱';
+  }
+
   function formatMoneyWith(currency, n) {
     return currency + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
   }
@@ -235,6 +241,22 @@
     return sorted.length > MAX_ACTIVITY_DATES ? sorted.slice(sorted.length - MAX_ACTIVITY_DATES) : sorted;
   }
 
+  function sanitizeBlockDates(raw, maxBlocks) {
+    const clean = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+    Object.keys(raw).forEach((key) => {
+      if (!/^[1-9]\d*$/.test(key)) return;
+      const blockNum = Number(key);
+      if (!Number.isSafeInteger(blockNum) || blockNum < 1 || blockNum > maxBlocks) return;
+      const value = raw[key];
+      if (typeof value !== 'string') return;
+      const trimmed = value.trim().slice(0, 40);
+      if (!trimmed || !/^[\p{L}\p{N}\s.,:/\-()]+$/u.test(trimmed)) return;
+      clean[String(blockNum)] = trimmed;
+    });
+    return clean;
+  }
+
   function normalizeGoalObject(raw, fallbackId) {
     if (!raw || typeof raw !== 'object') return null;
     const rawCfg = raw.config && typeof raw.config === 'object' ? raw.config : raw;
@@ -246,12 +268,12 @@
     const drops = Math.ceil(target / drop);
     if (drops > MAX_DROPS) return null;
 
-    const currency = typeof rawCfg.currency === 'string' && rawCfg.currency ? rawCfg.currency : '₱';
+    const currency = normalizeCurrency(rawCfg.currency);
     const name = sanitizeGoalName(raw.name, currency, target);
     const targetDate = parseIsoDate(raw.targetDate) ? raw.targetDate : '';
     const bitsRaw = typeof raw.bits === 'string' ? raw.bits : '';
     const arr = bitsToArray(bitsRaw, drops);
-    const blockDatesObj = (raw.blockDates && typeof raw.blockDates === 'object') ? { ...raw.blockDates } : {};
+    const blockDatesObj = sanitizeBlockDates(raw.blockDates, Math.ceil(drops / BLOCK_SIZE));
     const logArr = Array.isArray(raw.activityLog) ? raw.activityLog.slice(0, MAX_ACTIVITY) : [];
     const datesArr = normalizeActivityDates(raw.activityDates, logArr, blockDatesObj);
     const nowIso = new Date().toISOString();
@@ -1399,12 +1421,27 @@
 
     const footer = document.createElement('div');
     footer.className = 'block-footer';
-    footer.innerHTML =
-      '<span class="block-date">' + footerText + '</span>' +
-      '<div class="block-actions">' +
-        '<button type="button" class="btn btn-sm btn-fill-block" data-block="' + b + '"' + ((isDone || locked) ? ' disabled' : '') + '>Fill ' + size + '</button>' +
-        '<button type="button" class="btn btn-sm btn-clear-block" data-block="' + b + '"' + (cnt === 0 ? ' disabled' : '') + '>Clear</button>' +
-      '</div>';
+    const dateSpan = document.createElement('span');
+    dateSpan.className = 'block-date';
+    dateSpan.textContent = footerText;
+    const actions = document.createElement('div');
+    actions.className = 'block-actions';
+    const fillBtn = document.createElement('button');
+    fillBtn.type = 'button';
+    fillBtn.className = 'btn btn-sm btn-fill-block';
+    fillBtn.dataset.block = String(b);
+    fillBtn.disabled = isDone || locked;
+    fillBtn.textContent = 'Fill ' + size;
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'btn btn-sm btn-clear-block';
+    clearBtn.dataset.block = String(b);
+    clearBtn.disabled = cnt === 0;
+    clearBtn.textContent = 'Clear';
+    actions.appendChild(fillBtn);
+    actions.appendChild(clearBtn);
+    footer.appendChild(dateSpan);
+    footer.appendChild(actions);
     card.appendChild(footer);
 
     return card;
@@ -1670,7 +1707,7 @@
 
   /* Goal form preview & submit */
   function updateGoalPreview() {
-    const cur = inputCurrency.value || '₱';
+    const cur = normalizeCurrency(inputCurrency.value);
     const t = Number(inputTarget.value);
     const d = Number(inputDrop.value);
     const fmt = (n) => formatMoneyWith(cur, n);
@@ -1713,7 +1750,7 @@
   }
 
   function applyGoalForm() {
-    const cur = inputCurrency.value || '₱';
+    const cur = normalizeCurrency(inputCurrency.value);
     const t = Number(inputTarget.value);
     const d = Number(inputDrop.value);
     if (!Number.isFinite(t) || !Number.isFinite(d) || t <= 0 || d <= 0 || d > t) return;
@@ -1774,16 +1811,20 @@
     // Edit existing active goal
     const g = getActiveGoal();
     const keepProgress = inputKeep.checked && hasSavedGoal;
-    const oldChecked = checked;
+    const oldSaved = keepProgress ? computeSaved(checked) : 0;
 
     config = { currency: cur, target: t, drop: d };
     sequentialLock = seqLock;
     recalcDimensions();
     checked = new Uint8Array(totalDrops);
 
+    let keptSaved = 0;
+    let leftover = 0;
     if (keepProgress) {
-      const copyLen = Math.min(oldChecked.length, totalDrops);
-      for (let i = 0; i < copyLen; i++) checked[i] = oldChecked[i];
+      const keptDrops = Math.min(totalDrops, Math.floor((oldSaved / d) + 1e-9));
+      for (let i = 0; i < keptDrops; i++) checked[i] = 1;
+      keptSaved = computeSaved(checked);
+      leftover = Math.max(0, oldSaved - keptSaved);
     }
 
     if (g) {
@@ -1797,14 +1838,22 @@
     undoStack = [];
     syncUndoButtons();
 
-    logActivity('Goal updated to ' + formatMoney(config.target) + ' (' + formatMoney(config.drop) + '/drop)', 'neutral');
+    logActivity(
+      'Goal updated to ' + formatMoney(config.target) + ' (' + formatMoney(config.drop) + '/drop)' +
+      (keepProgress && leftover > 0 ? ' — ' + formatMoney(leftover) + ' leftover' : ''),
+      'neutral'
+    );
     saveState();
     updateConfigChrome();
     populateJumpSelect();
     updateStats();
     setFilter('all');
     navigateTo('dashboard');
-    showToast('Goal updated');
+    if (keepProgress && leftover > 0) {
+      showToast('Goal updated — kept ' + formatMoney(keptSaved) + ', ' + formatMoney(leftover) + ' leftover');
+    } else {
+      showToast('Goal updated');
+    }
   }
 
   /* Navigation listeners */
@@ -2192,8 +2241,21 @@
     return window.navigator.standalone === true;
   }
 
+  function isPhoneOrTabletDevice() {
+    const ua = navigator.userAgent || '';
+    const touchMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    if (touchMac) return true;
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+    if (/Android|iPhone|iPad|iPod|Mobile|Tablet|PlayBook|Silk|Kindle|Opera Mini|IEMobile/i.test(ua)) return true;
+    return Boolean(navigator.userAgentData && navigator.userAgentData.mobile === true);
+  }
+
   function isInstallGateActive() {
     return Boolean(installGate) && document.documentElement.classList.contains('install-gated');
+  }
+
+  function isDesktopInstallGate() {
+    return isInstallGateActive() && document.documentElement.classList.contains('install-desktop');
   }
 
   function appendStep(parts, list) {
@@ -2242,6 +2304,7 @@
   }
 
   function toggleGateInstructions(show) {
+    if (isDesktopInstallGate()) return;
     if (!installGateInstructions || !installGateSteps) return;
     const shouldShow = typeof show === 'boolean' ? show : installGateInstructions.hidden;
     if (shouldShow) {
@@ -2283,7 +2346,7 @@
   }
 
   async function requestInstall() {
-    if (isTutorialActive()) return;
+    if (isTutorialActive() || isDesktopInstallGate()) return;
     if (deferredInstallPrompt) {
       const promptEvent = deferredInstallPrompt;
       deferredInstallPrompt = null;
@@ -2307,7 +2370,9 @@
   }
 
   function syncInstallGate() {
-    document.documentElement.classList.toggle('install-gated', !isStandaloneApp());
+    const installed = isStandaloneApp();
+    document.documentElement.classList.toggle('install-gated', !installed);
+    document.documentElement.classList.toggle('install-desktop', !installed && !isPhoneOrTabletDevice());
   }
 
   function updateInstallButtonVisibility() {

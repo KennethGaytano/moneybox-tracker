@@ -83,10 +83,26 @@ html.install-gated .install-gate {
 }
 
 .install-gate-copy {
-  margin: 0 0 24px;
+  margin: 0 0 16px;
   font-size: 14px;
   line-height: 1.55;
   color: var(--text-secondary);
+}
+
+.install-gate-inapp {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.install-gate-inapp strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .install-gate-actions {
@@ -94,6 +110,40 @@ html.install-gated .install-gate {
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
+}
+
+.install-gate-desktop {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctrl);
+  background: var(--raised);
+  text-align: center;
+}
+
+.install-gate-desktop-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.install-gate-desktop-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+html.install-desktop .install-gate-desktop {
+  display: flex;
+}
+
+html.install-desktop .install-gate-primary,
+html.install-desktop .install-gate-help,
+html.install-desktop .install-gate-instructions,
+html.install-desktop .install-gate-note {
+  display: none !important;
 }
 
 .install-gate-primary {

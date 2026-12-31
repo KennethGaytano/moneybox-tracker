@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="A lightweight, offline-first savings tracker that turns any target amount into a countable grid of bill or coin drops.">
   <meta name="theme-color" content="#f7f6f2" id="theme-color-meta">
   <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,15 @@
       var installed = window.navigator.standalone === true || (window.matchMedia && modes.some(function (mode) {
         return window.matchMedia('(display-mode: ' + mode + ')').matches;
       }));
-      if (!installed) document.documentElement.classList.add('install-gated');
+      if (!installed) {
+        document.documentElement.classList.add('install-gated');
+        var ua = window.navigator.userAgent || '';
+        var touchMac = window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1;
+        var coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        var phoneOrTablet = /Android|iPhone|iPad|iPod|Mobile|Tablet|PlayBook|Silk|Kindle|Opera Mini|IEMobile/i.test(ua) ||
+          touchMac || coarsePointer || (window.navigator.userAgentData && window.navigator.userAgentData.mobile === true);
+        if (!phoneOrTablet) document.documentElement.classList.add('install-desktop');
+      }
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -40,8 +48,13 @@
 
       <h1 id="install-gate-title">Install the app to continue</h1>
       <p class="install-gate-copy" id="install-gate-copy">Moneybox is built to run from your home screen or apps list, even offline. Install it on this device, then open the installed app to start tracking your drops.</p>
+      <p class="install-gate-inapp">Using Messenger or Facebook? Open this link in <strong>Chrome</strong> (Android) or <strong>Safari</strong> (iPhone) to install Moneybox.</p>
 
       <div class="install-gate-actions" id="install-gate-actions">
+        <div class="install-gate-desktop" id="install-gate-desktop">
+          <span class="install-gate-desktop-title">Open this on your phone</span>
+          <span class="install-gate-desktop-sub">Moneybox is made for phones and tablets. Open this link on your phone to install the app.</span>
+        </div>
         <button type="button" class="btn btn-primary install-gate-primary" id="btn-install-gate">Install Moneybox</button>
         <button type="button" class="install-gate-help" id="btn-install-gate-help" aria-expanded="false" aria-controls="install-gate-instructions">How to install manually</button>
       </div>
@@ -418,6 +431,15 @@
             <h3>Tutorial</h3>
             <p>Replay the quick tour that points out the main parts of Moneybox.</p>
             <button type="button" class="btn" id="btn-replay-tutorial">Replay tutorial</button>
+          </div>
+
+          <div class="card settings-item settings-privacy">
+            <h3>Your privacy</h3>
+            <ul class="privacy-list">
+              <li>Moneybox has no accounts. Your goals and progress stay on this device and aren't sent to us.</li>
+              <li>Clearing app or browser data may delete them, so back up regularly. Backup files aren't encrypted, so keep them somewhere safe.</li>
+              <li>Moneybox only tracks your savings. It doesn't hold your money.</li>
+            </ul>
           </div>
         </div>
       </section>
