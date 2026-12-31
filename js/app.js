@@ -82,6 +82,8 @@
   const clearActivityModal = document.getElementById('clear-activity-modal');
   const importModal = document.getElementById('import-modal');
   const deleteGoalModal = document.getElementById('delete-goal-modal');
+  const leftoverModal = document.getElementById('leftover-modal');
+  const leftoverDesc = document.getElementById('leftover-desc');
   const installModal = document.getElementById('install-modal');
   const installSteps = document.getElementById('install-steps');
   const installCloseBtn = document.getElementById('btn-install-close');
@@ -96,9 +98,10 @@
   const installGateStatus = document.getElementById('install-gate-status');
   const installGateNote = document.getElementById('install-gate-note');
 
-  const ALL_MODALS = [resetModal, clearActivityModal, importModal, deleteGoalModal, installModal].filter(Boolean);
+  const ALL_MODALS = [resetModal, clearActivityModal, importModal, deleteGoalModal, leftoverModal, installModal].filter(Boolean);
   let activeModal = null;
   let lastModalReturnFocus = null;
+  let pendingGoalEdit = null;
 
   /* Date & number helpers */
   function pad2(n) {
@@ -495,6 +498,7 @@
     const target = modalEl || activeModal;
     if (!target) return;
     target.classList.remove('open');
+    if (target === leftoverModal) pendingGoalEdit = null;
     if (activeModal === target) {
       activeModal = null;
       const restore = lastModalReturnFocus;
@@ -896,6 +900,10 @@
   let toastEl = null;
   let toastHideTimer = 0;
   let toastRemoveTimer = 0;
+  let updateReady = false;
+  let updateDismissed = false;
+  let swRegistration = null;
+  let hasSeenController = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
 
   function clearToastTimers() {
     clearTimeout(toastHideTimer);
@@ -929,7 +937,12 @@
     }, TOAST_EXIT_MS);
   }
 
+  function isUpdateToastShowing() {
+    return Boolean(toastEl && toastContainer.contains(toastEl) && toastEl.classList.contains('toast-update') && toastEl.classList.contains('show'));
+  }
+
   function showToast(msg) {
+    if (isUpdateToastShowing()) return;
     clearToastTimers();
     const el = getToastElement();
     el.classList.remove('toast-update');
@@ -941,7 +954,7 @@
   }
 
   function showUpdateToast() {
-    if (toastContainer.querySelector('.toast-update.show')) return;
+    if (isUpdateToastShowing()) return;
     clearToastTimers();
     const el = getToastElement();
     const wasShown = el.classList.contains('show');
@@ -964,7 +977,10 @@
     dismissBtn.className = 'toast-dismiss-btn';
     dismissBtn.setAttribute('aria-label', 'Dismiss update notification');
     dismissBtn.textContent = '×';
-    dismissBtn.addEventListener('click', () => hideToast(el));
+    dismissBtn.addEventListener('click', () => {
+      updateDismissed = true;
+      hideToast(el);
+    });
 
     el.appendChild(msg);
     el.appendChild(reloadBtn);
@@ -1809,28 +1825,61 @@
     }
 
     // Edit existing active goal
-    const g = getActiveGoal();
-    const keepProgress = inputKeep.checked && hasSavedGoal;
-    const oldSaved = keepProgress ? computeSaved(checked) : 0;
+    const edit = {
+      name,
+      targetDate,
+      cur,
+      t,
+      d,
+      seqLock,
+      keepProgress: inputKeep.checked && hasSavedGoal,
+      oldSaved: 0
+    };
 
-    config = { currency: cur, target: t, drop: d };
-    sequentialLock = seqLock;
+    if (edit.keepProgress) {
+      edit.oldSaved = computeSaved(checked);
+      const keep = computeKeepProgress(edit.oldSaved, t, d);
+      if (keep.leftover > 0) {
+        pendingGoalEdit = edit;
+        leftoverDesc.textContent =
+          'Saving this change keeps ' + formatMoneyWith(cur, keep.keptSaved) + ' of your ' +
+          formatMoneyWith(cur, edit.oldSaved) + ' saved and leaves ' + formatMoneyWith(cur, keep.leftover) +
+          ' leftover. Continue?';
+        openModal(leftoverModal, document.getElementById('btn-leftover-cancel'), applyGoalBtn);
+        return;
+      }
+    }
+
+    commitGoalEdit(edit);
+  }
+
+  function computeKeepProgress(oldSaved, target, drop) {
+    const drops = Math.ceil(target / drop);
+    const keptDrops = Math.min(drops, Math.floor((oldSaved / drop) + 1e-9));
+    const keptSaved = keptDrops === drops ? target : keptDrops * drop;
+    return { keptDrops, keptSaved, leftover: Math.max(0, oldSaved - keptSaved) };
+  }
+
+  function commitGoalEdit(edit) {
+    const g = getActiveGoal();
+    config = { currency: edit.cur, target: edit.t, drop: edit.d };
+    sequentialLock = edit.seqLock;
     recalcDimensions();
     checked = new Uint8Array(totalDrops);
 
     let keptSaved = 0;
     let leftover = 0;
-    if (keepProgress) {
-      const keptDrops = Math.min(totalDrops, Math.floor((oldSaved / d) + 1e-9));
+    if (edit.keepProgress) {
+      const keptDrops = Math.min(totalDrops, Math.floor((edit.oldSaved / edit.d) + 1e-9));
       for (let i = 0; i < keptDrops; i++) checked[i] = 1;
       keptSaved = computeSaved(checked);
-      leftover = Math.max(0, oldSaved - keptSaved);
+      leftover = Math.max(0, edit.oldSaved - keptSaved);
     }
 
     if (g) {
-      g.name = name;
-      g.targetDate = targetDate;
-      g.sequentialLock = seqLock;
+      g.name = edit.name;
+      g.targetDate = edit.targetDate;
+      g.sequentialLock = edit.seqLock;
     }
 
     blockDates = {};
@@ -1840,7 +1889,7 @@
 
     logActivity(
       'Goal updated to ' + formatMoney(config.target) + ' (' + formatMoney(config.drop) + '/drop)' +
-      (keepProgress && leftover > 0 ? ' — ' + formatMoney(leftover) + ' leftover' : ''),
+      (edit.keepProgress && leftover > 0 ? ' — ' + formatMoney(leftover) + ' leftover' : ''),
       'neutral'
     );
     saveState();
@@ -1849,7 +1898,7 @@
     updateStats();
     setFilter('all');
     navigateTo('dashboard');
-    if (keepProgress && leftover > 0) {
+    if (edit.keepProgress && leftover > 0) {
       showToast('Goal updated — kept ' + formatMoney(keptSaved) + ', ' + formatMoney(leftover) + ' leftover');
     } else {
       showToast('Goal updated');
@@ -1924,6 +1973,12 @@
   applyGoalBtn.addEventListener('click', applyGoalForm);
   document.getElementById('btn-goal-cancel').addEventListener('click', () => {
     navigateTo(goalFormMode === 'create' ? 'goals' : 'dashboard');
+  });
+  document.getElementById('btn-leftover-cancel').addEventListener('click', () => closeModal(leftoverModal));
+  document.getElementById('btn-leftover-confirm').addEventListener('click', () => {
+    const edit = pendingGoalEdit;
+    closeModal(leftoverModal);
+    if (edit) commitGoalEdit(edit);
   });
 
   document.getElementById('target-presets').addEventListener('click', (e) => {
@@ -2245,9 +2300,11 @@
     const ua = navigator.userAgent || '';
     const touchMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
     if (touchMac) return true;
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
     if (/Android|iPhone|iPad|iPod|Mobile|Tablet|PlayBook|Silk|Kindle|Opera Mini|IEMobile/i.test(ua)) return true;
-    return Boolean(navigator.userAgentData && navigator.userAgentData.mobile === true);
+    if (navigator.userAgentData && navigator.userAgentData.mobile === true) return true;
+    const desktopUa = /Windows NT|Macintosh|X11|CrOS/i.test(ua);
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return !desktopUa;
+    return false;
   }
 
   function isInstallGateActive() {
@@ -2431,6 +2488,27 @@
   }
 
   /* Offline PWA service worker with actionable Reload toast */
+  function markUpdateReady() {
+    updateReady = true;
+    if (!updateDismissed) showUpdateToast();
+  }
+
+  function checkForServiceWorkerUpdate() {
+    if (!swRegistration) return;
+    swRegistration.update().catch(() => {});
+  }
+
+  function watchUpdateWorker(worker, controlled) {
+    if (!worker || !controlled) return;
+    const checkState = () => {
+      if (worker.state === 'installed' || worker.state === 'activated') {
+        markUpdateReady();
+      }
+    };
+    checkState();
+    worker.addEventListener('statechange', checkState);
+  }
+
   if (
     'serviceWorker' in navigator &&
     (location.protocol === 'https:' ||
@@ -2439,16 +2517,34 @@
   ) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').then((reg) => {
+        swRegistration = reg;
+        const controlled = hasSeenController;
         reg.addEventListener('updatefound', () => {
           const worker = reg.installing;
-          if (!worker) return;
-          worker.addEventListener('statechange', () => {
-            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-              showUpdateToast();
-            }
-          });
+          watchUpdateWorker(worker, hasSeenController || Boolean(navigator.serviceWorker.controller));
         });
+        if (reg.installing) watchUpdateWorker(reg.installing, controlled);
+        if (reg.waiting && controlled) markUpdateReady();
+        checkForServiceWorkerUpdate();
       }).catch(() => {});
+    });
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hasSeenController) {
+        hasSeenController = true;
+        return;
+      }
+      markUpdateReady();
+    });
+
+    window.addEventListener('online', checkForServiceWorkerUpdate);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (updateReady && updateDismissed) {
+        updateDismissed = false;
+        showUpdateToast();
+      }
+      checkForServiceWorkerUpdate();
     });
   }
 

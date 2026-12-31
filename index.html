@@ -20,9 +20,11 @@
         document.documentElement.classList.add('install-gated');
         var ua = window.navigator.userAgent || '';
         var touchMac = window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1;
+        var desktopUa = /Windows NT|Macintosh|X11|CrOS/i.test(ua);
         var coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
         var phoneOrTablet = /Android|iPhone|iPad|iPod|Mobile|Tablet|PlayBook|Silk|Kindle|Opera Mini|IEMobile/i.test(ua) ||
-          touchMac || coarsePointer || (window.navigator.userAgentData && window.navigator.userAgentData.mobile === true);
+          touchMac || (window.navigator.userAgentData && window.navigator.userAgentData.mobile === true) ||
+          (coarsePointer && !desktopUa);
         if (!phoneOrTablet) document.documentElement.classList.add('install-desktop');
       }
     })();
@@ -527,6 +529,18 @@
       <div class="modal-actions">
         <button type="button" class="btn" id="btn-delete-goal-cancel">Cancel</button>
         <button type="button" class="btn btn-danger" id="btn-delete-goal-confirm">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leftover warning -->
+  <div class="modal-backdrop" id="leftover-modal" role="dialog" aria-modal="true" aria-labelledby="leftover-title">
+    <div class="modal">
+      <h2 id="leftover-title">Leftover savings</h2>
+      <p id="leftover-desc"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-leftover-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-leftover-confirm">Save changes</button>
       </div>
     </div>
   </div>
