@@ -52,7 +52,6 @@
   const deductBtn = document.getElementById('fab-deduct-1');
   const fabUndoBtn = document.getElementById('fab-undo');
   const quickActionFab = document.getElementById('quick-action-fab');
-  const quickActionMenu = document.getElementById('quick-action-menu');
   const quickActionToggle = document.getElementById('quick-action-toggle');
   const toastContainer = document.getElementById('toast-container');
   const saveNote = document.getElementById('save-note');
@@ -571,7 +570,6 @@
   }
 
   function closeQuickActions() {
-    quickActionMenu.hidden = true;
     quickActionToggle.setAttribute('aria-expanded', 'false');
     quickActionToggle.setAttribute('aria-label', 'Open quick actions');
     quickActionFab.classList.remove('open');
@@ -1830,7 +1828,6 @@
   quickActionToggle.addEventListener('click', () => {
     const open = quickActionToggle.getAttribute('aria-expanded') !== 'true';
     if (open) {
-      quickActionMenu.hidden = false;
       quickActionToggle.setAttribute('aria-expanded', 'true');
       quickActionToggle.setAttribute('aria-label', 'Close quick actions');
       quickActionFab.classList.add('open');
@@ -1838,26 +1835,11 @@
       closeQuickActions();
     }
   });
-  fabAddBtn.addEventListener('click', () => {
-    addNextDrops(1);
-    closeQuickActions();
-  });
-  fabAdd5Btn.addEventListener('click', () => {
-    addNextDrops(5);
-    closeQuickActions();
-  });
-  fabAdd10Btn.addEventListener('click', () => {
-    addNextDrops(10);
-    closeQuickActions();
-  });
-  deductBtn.addEventListener('click', () => {
-    deductLastDrops(1);
-    closeQuickActions();
-  });
-  fabUndoBtn.addEventListener('click', () => {
-    undoLast();
-    closeQuickActions();
-  });
+  fabAddBtn.addEventListener('click', () => addNextDrops(1));
+  fabAdd5Btn.addEventListener('click', () => addNextDrops(5));
+  fabAdd10Btn.addEventListener('click', () => addNextDrops(10));
+  deductBtn.addEventListener('click', () => deductLastDrops(1));
+  fabUndoBtn.addEventListener('click', undoLast);
   document.addEventListener('pointerdown', (event) => {
     if (!quickActionFab.contains(event.target)) closeQuickActions();
   });
