@@ -1847,6 +1847,15 @@
     if (event.key === 'Escape') closeQuickActions();
   });
 
+  /* Prevent accidental zoom gestures */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((type) => {
+    document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+  });
+  document.addEventListener('dblclick', (event) => event.preventDefault(), { passive: false });
+  document.addEventListener('wheel', (event) => {
+    if (event.ctrlKey) event.preventDefault();
+  }, { passive: false });
+
   /* Segmented filters */
   document.querySelectorAll('.tab-btn[data-filter]').forEach(btn => {
     btn.addEventListener('click', () => setFilter(btn.dataset.filter));
