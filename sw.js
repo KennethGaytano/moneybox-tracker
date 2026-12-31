@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moneybox-v18';
+const CACHE_NAME = 'moneybox-v19';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -17,7 +17,9 @@ const APP_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(APP_ASSETS.map((url) => new Request(url, { cache: 'reload' })))
+    )
   );
   self.skipWaiting();
 });

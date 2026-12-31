@@ -930,10 +930,16 @@
   function hideToast(el) {
     if (!el) return;
     clearToastTimers();
+    const wasUpdate = el.classList.contains('toast-update');
     el.classList.remove('show');
     toastRemoveTimer = setTimeout(() => {
-      if (toastEl === el) toastEl = null;
+      if (toastEl !== el) return;
+      if (!wasUpdate && updateReady && !updateDismissed) {
+        showUpdateToast();
+        return;
+      }
       el.remove();
+      toastEl = null;
     }, TOAST_EXIT_MS);
   }
 
@@ -941,11 +947,16 @@
     return Boolean(toastEl && toastContainer.contains(toastEl) && toastEl.classList.contains('toast-update') && toastEl.classList.contains('show'));
   }
 
+  function isRegularToastShowing() {
+    return Boolean(toastEl && toastContainer.contains(toastEl) && !toastEl.classList.contains('toast-update') && toastEl.classList.contains('show'));
+  }
+
   function showToast(msg) {
-    if (isUpdateToastShowing()) return;
     clearToastTimers();
     const el = getToastElement();
-    el.classList.remove('toast-update');
+    const wasShown = el.classList.contains('show');
+    el.className = 'toast';
+    if (wasShown) el.classList.add('show');
     el.textContent = msg;
     revealToast(el);
     toastHideTimer = setTimeout(() => {
@@ -954,7 +965,8 @@
   }
 
   function showUpdateToast() {
-    if (isUpdateToastShowing()) return;
+    if (!updateReady || updateDismissed) return;
+    if (isUpdateToastShowing() || isRegularToastShowing()) return;
     clearToastTimers();
     const el = getToastElement();
     const wasShown = el.classList.contains('show');
