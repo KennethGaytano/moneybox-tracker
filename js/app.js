@@ -869,22 +869,63 @@
   }
 
   /* Toasts */
-  function showToast(msg) {
+  const TOAST_VISIBLE_MS = 2200;
+  const TOAST_EXIT_MS = 300;
+  let toastEl = null;
+  let toastHideTimer = 0;
+  let toastRemoveTimer = 0;
+
+  function clearToastTimers() {
+    clearTimeout(toastHideTimer);
+    clearTimeout(toastRemoveTimer);
+    toastHideTimer = 0;
+    toastRemoveTimer = 0;
+  }
+
+  function getToastElement() {
+    if (toastEl && toastContainer.contains(toastEl)) return toastEl;
     const el = document.createElement('div');
     el.className = 'toast';
-    el.textContent = msg;
     toastContainer.appendChild(el);
-    requestAnimationFrame(() => el.classList.add('show'));
-    setTimeout(() => {
-      el.classList.remove('show');
-      setTimeout(() => el.remove(), 300);
-    }, 2200);
+    toastEl = el;
+    return el;
+  }
+
+  function revealToast(el) {
+    if (el.classList.contains('show')) return;
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  function hideToast(el) {
+    if (!el) return;
+    clearToastTimers();
+    el.classList.remove('show');
+    toastRemoveTimer = setTimeout(() => {
+      if (toastEl === el) toastEl = null;
+      el.remove();
+    }, TOAST_EXIT_MS);
+  }
+
+  function showToast(msg) {
+    clearToastTimers();
+    const el = getToastElement();
+    el.classList.remove('toast-update');
+    el.textContent = msg;
+    revealToast(el);
+    toastHideTimer = setTimeout(() => {
+      if (toastEl === el) hideToast(el);
+    }, TOAST_VISIBLE_MS);
   }
 
   function showUpdateToast() {
-    if (toastContainer.querySelector('.toast-update')) return;
-    const el = document.createElement('div');
+    if (toastContainer.querySelector('.toast-update.show')) return;
+    clearToastTimers();
+    const el = getToastElement();
+    const wasShown = el.classList.contains('show');
     el.className = 'toast toast-update';
+    if (wasShown) el.classList.add('show');
+    el.textContent = '';
 
     const msg = document.createElement('span');
     msg.className = 'toast-update-msg';
@@ -901,16 +942,12 @@
     dismissBtn.className = 'toast-dismiss-btn';
     dismissBtn.setAttribute('aria-label', 'Dismiss update notification');
     dismissBtn.textContent = '×';
-    dismissBtn.addEventListener('click', () => {
-      el.classList.remove('show');
-      setTimeout(() => el.remove(), 300);
-    });
+    dismissBtn.addEventListener('click', () => hideToast(el));
 
     el.appendChild(msg);
     el.appendChild(reloadBtn);
     el.appendChild(dismissBtn);
-    toastContainer.appendChild(el);
-    requestAnimationFrame(() => el.classList.add('show'));
+    revealToast(el);
   }
 
   function burstConfetti() {
