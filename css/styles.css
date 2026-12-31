@@ -88,6 +88,12 @@ html, body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
   transition: background-color 220ms var(--ease), color 220ms var(--ease);
 }
 
@@ -95,6 +101,10 @@ button, select, input {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
 }
 
 .mono {
