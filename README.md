@@ -9,7 +9,7 @@
 - **Stay on pace with optional target dates** — Add a target date when creating or editing a goal to see the **daily and weekly saving pace** needed to reach it on time.
 - **Build your saving streak** — Track your **weekly streak** (at least 1 drop per week) along with total **active days**. Your streak stays intact even if you clear old activity history.
 - **Choose locked or free-order blocks** — Drops are grouped into blocks of 100. Use **Settings** or **Goal setup** to toggle between **sequential order** (complete one block to unlock the next) and **free order** (check any block anytime).
-- **Log drops fast (desktop & mobile)** — Add `+1`, `+5`, or `+10` drops, deduct `−1`, or tap **Undo** anytime. On phones, use the **bottom navigation bar** (`Home`, `Checklist`, `Goals`, `Activity`) and the **sticky quick-add bar** for easy one-hand logging.
+- **Log drops fast (desktop & mobile)** — Use the floating action button to reveal `+1` and `−1` actions, or add `+5` / `+10` drops and tap **Undo**. On phones, use the **bottom navigation bar** (`Home`, `Checklist`, `Goals`, `Activity`) for one-hand navigation.
 - **Review your activity** — Open **Activity** to see your drops, deductions, and goal updates, filter by **All**, **Added**, or **Deducted**, and clear history safely with a confirmation prompt.
 - **Switch themes** — Toggle between **Light** and **Dark** mode using the icon in the top-right corner. Your choice is remembered automatically.
 - **Back up, merge, print, or reset** — Download a single backup file containing all of your goals. When restoring a backup, preview its contents and choose **Merge** (add alongside current goals) or **Replace all**. Older single-goal backups are still supported.

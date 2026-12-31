@@ -30,7 +30,6 @@
           <span class="wordmark-name">Moneybox</span>
           <span class="wordmark-meta" id="sidebar-target">₱32,000 target</span>
         </div>
-        <select class="select-input goal-switcher" id="goal-switcher" aria-label="Switch savings goal"></select>
       </div>
 
       <div class="topbar-right">
@@ -102,9 +101,8 @@
             <h1 id="dash-title">Moneybox</h1>
             <p id="dash-subtitle">Savings ledger for ₱20 drops</p>
           </div>
-          <div class="header-actions desktop-header-actions">
-            <button type="button" class="btn btn-primary" id="dash-add-1">+1 drop (₱20)</button>
-            <button type="button" class="btn btn-danger" id="dash-deduct-1" disabled>−1 drop</button>
+          <div class="header-actions">
+            <button type="button" class="btn" id="dash-go-goal">Edit goal</button>
           </div>
         </header>
 
@@ -161,25 +159,6 @@
               </div>
             </div>
           </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h2 class="card-title">Quick entry</h2>
-            </div>
-            <div class="quick-grid">
-              <button type="button" class="btn" id="dash-add-5">+5 drops</button>
-              <button type="button" class="btn" id="dash-add-10">+10 drops</button>
-              <button type="button" class="btn" id="dash-undo" disabled>Undo last</button>
-              <button type="button" class="btn" id="dash-go-goal">Edit goal</button>
-            </div>
-            <div class="next-block-row">
-              <div>
-                <strong id="next-block-title">Block 1</strong>
-                <span id="next-block-sub">0 / 100 checked</span>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary" id="dash-open-checklist">Open checklist</button>
-            </div>
-          </div>
         </div>
 
         <div class="card">
@@ -201,20 +180,7 @@
         </header>
 
         <nav class="toolbar" aria-label="Checklist controls">
-          <div class="toolbar-row toolbar-actions">
-            <div class="btn-cluster cluster-add" role="group" aria-label="Add drops">
-              <button type="button" class="btn btn-primary" id="btn-add-1">+1 drop (₱20)</button>
-              <button type="button" class="btn" id="btn-add-5">+5 (₱100)</button>
-              <button type="button" class="btn" id="btn-add-10">+10 (₱200)</button>
-            </div>
-            <div class="toolbar-divider" aria-hidden="true"></div>
-            <div class="btn-cluster cluster-fix" role="group" aria-label="Undo or deduct">
-              <button type="button" class="btn btn-danger" id="btn-deduct-1" disabled>−1 drop (−₱20)</button>
-              <button type="button" class="btn" id="btn-undo" disabled>Undo</button>
-            </div>
-          </div>
-
-          <div class="toolbar-row toolbar-view">
+          <div class="toolbar-row">
             <div class="tab-group" role="tablist" aria-label="Filter blocks">
               <button type="button" class="tab-btn active" data-filter="all" role="tab" aria-selected="true" id="tab-all">All (16)</button>
               <button type="button" class="tab-btn" data-filter="active" role="tab" aria-selected="false">In progress</button>
@@ -413,12 +379,17 @@
       </section>
     </main>
 
-    <!-- Mobile Sticky Quick-Add Bar -->
-    <div class="mobile-quick-bar" id="mobile-quick-bar" aria-label="Quick drop actions">
-      <button type="button" class="btn btn-primary btn-sm" id="mob-add-1">+1</button>
-      <button type="button" class="btn btn-sm" id="mob-add-5">+5</button>
-      <button type="button" class="btn btn-danger btn-sm" id="mob-deduct-1" disabled>−1</button>
-      <button type="button" class="btn btn-sm" id="mob-undo" disabled>Undo</button>
+    <div class="quick-action-fab" id="quick-action-fab">
+      <div class="quick-action-menu" id="quick-action-menu" hidden>
+        <button type="button" class="quick-action-item quick-action-add" id="fab-add-1">+1 drop (₱20)</button>
+        <button type="button" class="quick-action-item quick-action-add" id="fab-add-5">+5 drop (₱100)</button>
+        <button type="button" class="quick-action-item quick-action-add" id="fab-add-10">+10 drop (₱200)</button>
+        <button type="button" class="quick-action-item quick-action-deduct" id="fab-deduct-1" disabled>−1 drop (−₱20)</button>
+        <button type="button" class="quick-action-item" id="fab-undo" disabled>Undo last change</button>
+      </div>
+      <button type="button" class="quick-action-toggle" id="quick-action-toggle" aria-label="Open quick actions" aria-expanded="false" aria-controls="quick-action-menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
     </div>
 
     <!-- Mobile Bottom Navigation -->

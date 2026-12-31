@@ -45,16 +45,15 @@
   /* DOM refs */
   const gridEl = document.getElementById('blocks-grid');
   const goalsGridEl = document.getElementById('goals-grid');
-  const goalSwitcher = document.getElementById('goal-switcher');
   const jumpSelect = document.getElementById('jump-block');
-  const deductBtn = document.getElementById('btn-deduct-1');
-  const dashDeductBtn = document.getElementById('dash-deduct-1');
-  const undoBtn = document.getElementById('btn-undo');
-  const dashUndoBtn = document.getElementById('dash-undo');
-  const mobAdd1Btn = document.getElementById('mob-add-1');
-  const mobAdd5Btn = document.getElementById('mob-add-5');
-  const mobDeduct1Btn = document.getElementById('mob-deduct-1');
-  const mobUndoBtn = document.getElementById('mob-undo');
+  const fabAddBtn = document.getElementById('fab-add-1');
+  const fabAdd5Btn = document.getElementById('fab-add-5');
+  const fabAdd10Btn = document.getElementById('fab-add-10');
+  const deductBtn = document.getElementById('fab-deduct-1');
+  const fabUndoBtn = document.getElementById('fab-undo');
+  const quickActionFab = document.getElementById('quick-action-fab');
+  const quickActionMenu = document.getElementById('quick-action-menu');
+  const quickActionToggle = document.getElementById('quick-action-toggle');
   const toastContainer = document.getElementById('toast-container');
   const saveNote = document.getElementById('save-note');
 
@@ -565,9 +564,17 @@
 
   window.addEventListener('resize', () => syncAllTabIndicators(true));
 
-  function updateQuickBarVisibility(pageId) {
+  function updateQuickActionsVisibility(pageId) {
     const show = pageId === 'dashboard' || pageId === 'checklist';
-    document.body.classList.toggle('hide-quick-bar', !show);
+    document.body.classList.toggle('hide-quick-actions', !show);
+    closeQuickActions();
+  }
+
+  function closeQuickActions() {
+    quickActionMenu.hidden = true;
+    quickActionToggle.setAttribute('aria-expanded', 'false');
+    quickActionToggle.setAttribute('aria-label', 'Open quick actions');
+    quickActionFab.classList.remove('open');
   }
 
   function populateGoalForm(mode) {
@@ -631,7 +638,7 @@
       else btn.removeAttribute('aria-current');
     });
 
-    updateQuickBarVisibility(pageId);
+    updateQuickActionsVisibility(pageId);
 
     const nextLabel = PAGE_LABELS[pageId] || 'Home';
     if (topbarPageLabel.textContent !== nextLabel) {
@@ -980,27 +987,7 @@
 
   function syncUndoButtons() {
     const noUndo = undoStack.length === 0;
-    undoBtn.disabled = noUndo;
-    dashUndoBtn.disabled = noUndo;
-    if (mobUndoBtn) mobUndoBtn.disabled = noUndo;
-  }
-
-  function renderGoalSwitcher() {
-    if (!goalSwitcher) return;
-    goalSwitcher.innerHTML = '';
-    const activeGoals = goals.filter((g) => !g.archived);
-    const current = getActiveGoal();
-    const list = activeGoals.slice();
-    if (current && current.archived) list.push(current);
-
-    list.forEach((g) => {
-      const opt = document.createElement('option');
-      opt.value = g.id;
-      opt.textContent = g.name + (g.archived ? ' (Archived)' : '');
-      if (g.id === activeGoalId) opt.selected = true;
-      goalSwitcher.appendChild(opt);
-    });
-    goalSwitcher.hidden = goals.length === 0;
+    fabUndoBtn.disabled = noUndo;
   }
 
   function updateConfigChrome() {
@@ -1017,16 +1004,10 @@
       : 'Select any square to record a ' + formatMoney(config.drop) + ' drop (free order)';
     document.getElementById('stat-target-sub').textContent = 'of ' + formatMoney(config.target);
     document.getElementById('stat-total-drops-sub').textContent = 'of ' + totalDrops.toLocaleString('en-US') + ' boxes';
-    document.getElementById('btn-add-1').textContent = '+1 drop (' + formatMoney(config.drop) + ')';
-    document.getElementById('dash-add-1').textContent = '+1 drop (' + formatMoney(config.drop) + ')';
-    document.getElementById('btn-add-5').textContent = '+5 (' + formatMoney(config.drop * 5) + ')';
-    document.getElementById('btn-add-10').textContent = '+10 (' + formatMoney(config.drop * 10) + ')';
-    document.getElementById('dash-add-5').textContent = '+5 (' + formatMoney(config.drop * 5) + ')';
-    document.getElementById('dash-add-10').textContent = '+10 (' + formatMoney(config.drop * 10) + ')';
-    if (mobAdd1Btn) mobAdd1Btn.textContent = '+1 (' + formatMoney(config.drop) + ')';
-    if (mobAdd5Btn) mobAdd5Btn.textContent = '+5';
+    fabAddBtn.textContent = '+1 drop (' + formatMoney(config.drop) + ')';
+    fabAdd5Btn.textContent = '+5 drop (' + formatMoney(config.drop * 5) + ')';
+    fabAdd10Btn.textContent = '+10 drop (' + formatMoney(config.drop * 10) + ')';
     deductBtn.textContent = '−1 drop (−' + formatMoney(config.drop) + ')';
-    dashDeductBtn.textContent = '−1 drop';
     document.getElementById('tab-all').textContent = 'All (' + totalBlocks + ')';
     document.getElementById('progress-bar-role').setAttribute('aria-valuemax', String(totalDrops));
     settingSeqLock.checked = sequentialLock;
@@ -1041,7 +1022,6 @@
       msRow.appendChild(div);
     });
 
-    renderGoalSwitcher();
     requestAnimationFrame(() => syncAllTabIndicators(true));
   }
 
@@ -1193,16 +1173,7 @@
     else if (remDrops === 0) summary.textContent = 'Target reached';
     else summary.textContent = formatMoney(remMoney) + ' left vs goal';
 
-    const nb = blockBounds(nextBlock);
-    const nbCnt = countBlock(nextBlock);
-    document.getElementById('next-block-title').textContent =
-      remDrops === 0 ? 'All blocks complete' : 'Block ' + nextBlock + ' · ' + formatMoney(cumulativeAt(nb.end));
-    document.getElementById('next-block-sub').textContent =
-      pad3(nbCnt) + ' / ' + pad3(nb.size) + ' checked';
-
     deductBtn.disabled = total === 0;
-    dashDeductBtn.disabled = total === 0;
-    if (mobDeduct1Btn) mobDeduct1Btn.disabled = total === 0;
 
     getMilestoneTargets().forEach((ms, idx) => {
       const cell = document.getElementById('ms-' + idx);
@@ -1247,7 +1218,7 @@
     const doneBadge = card.querySelector('.tag-done');
     if (doneBadge) doneBadge.style.display = isDone ? 'inline-block' : 'none';
     const lockedBadge = card.querySelector('.tag-locked');
-    if (lockedBadge) lockedBadge.style.display = (locked && !isDone) ? 'inline-block' : 'none';
+    if (lockedBadge) lockedBadge.style.display = (locked && !isDone) ? 'block' : 'none';
 
     const dateEl = card.querySelector('.block-date');
     if (dateEl) {
@@ -1326,7 +1297,7 @@
         '<div class="block-range">#' + pad3(start + 1) + '–' + pad3(end) + '</div>' +
       '</div>' +
       '<div class="block-status">' +
-        '<span class="tag-locked" style="display:' + ((locked && !isDone) ? 'inline-block' : 'none') + '">Locked</span>' +
+        '<span class="tag-locked" style="display:' + ((locked && !isDone) ? 'block' : 'none') + '">Locked</span>' +
         '<span class="tag-done" style="display:' + (isDone ? 'inline-block' : 'none') + '">Done</span>' +
         '<span class="block-count">' + pad3(cnt) + ' / ' + pad3(size) + '</span>' +
       '</div>';
@@ -1603,7 +1574,6 @@
           }
         }
         saveState();
-        renderGoalSwitcher();
         renderGoalsPage();
         showToast(g.archived ? 'Goal archived' : 'Goal restored');
       });
@@ -1777,15 +1747,9 @@
   document.querySelectorAll('.nav-btn, .bottom-nav-btn').forEach(btn => {
     btn.addEventListener('click', () => navigateTo(btn.dataset.page));
   });
-  document.getElementById('dash-open-checklist').addEventListener('click', () => navigateTo('checklist'));
   document.getElementById('dash-go-goal').addEventListener('click', () => navigateTo('goal', false, { goalMode: 'edit' }));
   document.getElementById('dash-open-activity').addEventListener('click', () => navigateTo('activity'));
   document.getElementById('btn-new-goal').addEventListener('click', () => navigateTo('goal', false, { goalMode: 'create' }));
-
-  goalSwitcher.addEventListener('change', () => {
-    const id = goalSwitcher.value;
-    if (id) switchActiveGoal(id, false);
-  });
 
   /* Grid event delegation */
   gridEl.addEventListener('click', (e) => {
@@ -1862,21 +1826,44 @@
     updateGoalPreview();
   });
 
-  /* Quick actions (desktop + mobile sticky bar) */
-  document.getElementById('btn-add-1').addEventListener('click', () => addNextDrops(1));
-  document.getElementById('dash-add-1').addEventListener('click', () => addNextDrops(1));
-  if (mobAdd1Btn) mobAdd1Btn.addEventListener('click', () => addNextDrops(1));
-  document.getElementById('btn-add-5').addEventListener('click', () => addNextDrops(5));
-  document.getElementById('dash-add-5').addEventListener('click', () => addNextDrops(5));
-  if (mobAdd5Btn) mobAdd5Btn.addEventListener('click', () => addNextDrops(5));
-  document.getElementById('btn-add-10').addEventListener('click', () => addNextDrops(10));
-  document.getElementById('dash-add-10').addEventListener('click', () => addNextDrops(10));
-  deductBtn.addEventListener('click', () => deductLastDrops(1));
-  dashDeductBtn.addEventListener('click', () => deductLastDrops(1));
-  if (mobDeduct1Btn) mobDeduct1Btn.addEventListener('click', () => deductLastDrops(1));
-  undoBtn.addEventListener('click', undoLast);
-  dashUndoBtn.addEventListener('click', undoLast);
-  if (mobUndoBtn) mobUndoBtn.addEventListener('click', undoLast);
+  /* Quick actions */
+  quickActionToggle.addEventListener('click', () => {
+    const open = quickActionToggle.getAttribute('aria-expanded') !== 'true';
+    if (open) {
+      quickActionMenu.hidden = false;
+      quickActionToggle.setAttribute('aria-expanded', 'true');
+      quickActionToggle.setAttribute('aria-label', 'Close quick actions');
+      quickActionFab.classList.add('open');
+    } else {
+      closeQuickActions();
+    }
+  });
+  fabAddBtn.addEventListener('click', () => {
+    addNextDrops(1);
+    closeQuickActions();
+  });
+  fabAdd5Btn.addEventListener('click', () => {
+    addNextDrops(5);
+    closeQuickActions();
+  });
+  fabAdd10Btn.addEventListener('click', () => {
+    addNextDrops(10);
+    closeQuickActions();
+  });
+  deductBtn.addEventListener('click', () => {
+    deductLastDrops(1);
+    closeQuickActions();
+  });
+  fabUndoBtn.addEventListener('click', () => {
+    undoLast();
+    closeQuickActions();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!quickActionFab.contains(event.target)) closeQuickActions();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeQuickActions();
+  });
 
   /* Segmented filters */
   document.querySelectorAll('.tab-btn[data-filter]').forEach(btn => {
